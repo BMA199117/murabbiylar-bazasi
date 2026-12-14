@@ -752,7 +752,7 @@ $('gGo').addEventListener('click',async()=>{
     for(let i=0;i<sel.length;i++){const r=sel[i];prog(i,sel.length,`${i+1} / ${sel.length}: ${r.lat} tayyorlanmoqda...`);
       const d={cat,lat:r.lat,bd:r.bd,place:r.place,org:settings.org??'Uzbekistan Football Association',num:r.num,to,dx:settings.dx||0,dy:settings.dy||0};
       drawCard(cv,d,r.photo);const jpg=cv.toDataURL('image/jpeg',.92);
-      const one=new J({orientation:'landscape',unit:'mm',format:'a4'});one.addImage(jpg,'JPEG',0,0,297,210);const base=(pad(i+1)+' '+r.num+' '+r.lat).replace(/[\\/:*?"<>|]+/g,'-');out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});
+      const one=new J({orientation:'landscape',unit:'mm',format:'a4'});one.addImage(jpg,'JPEG',0,0,297,210);const base=(pad(i+1)+' '+r.num+' '+r.lat).replace(/[\\/:*?"<>|]+/g,'-');out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});out.file('PNG/'+base+'.png',cv.toDataURL('image/png').split(',')[1],{base64:true});
       if(i)all.addPage('a4','landscape');all.addImage(jpg,'JPEG',0,0,297,210);
       let photo='';if(as&&r.photo){try{photo=(await as.upload(await toBlob(r.photo,.85,900))).id}catch(e){}}
       const exId=r.pin?[...rows.entries()].find(([k,x])=>x.pin===r.pin)?.[0]:null;const old=exId?rows.get(exId):{};
@@ -762,7 +762,7 @@ $('gGo').addEventListener('click',async()=>{
     out.file('_HAMMASI.pdf',all.output('blob'));prog(1,1,'Arxiv yig\'ilmoqda...');
     const zb=await out.generateAsync({type:'blob'});const nm=(note||'guruh')+' '+cat+(ren?' yangilash':' litsenziyalar')+'.zip';
     const ok=await save2(nm.replace(/[\\/:*?"<>|]+/g,'-'),zb);
-    $('gN').textContent=`${sel.length} ta litsenziya ${ren?'yangilandi (raqamlar o\'zgarmadi)':'tayyor'} va bazaga ${ren?'yozildi':'qo\'shildi'}. Arxivda PDF va JPG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: "Litsenziyalarni tayyorlash"ni qayta bosmang, bazaga qo\'shilgan, faqat yuklab olish uchun pastdagi tugmani bosing.');
+    $('gN').textContent=`${sel.length} ta litsenziya ${ren?'yangilandi (raqamlar o\'zgarmadi)':'tayyor'} va bazaga ${ren?'yozildi':'qo\'shildi'}. Arxivda PDF, JPG va PNG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: "Litsenziyalarni tayyorlash"ni qayta bosmang, bazaga qo\'shilgan, faqat yuklab olish uchun pastdagi tugmani bosing.');
     if(!ok){const b=document.createElement('button');b.className='btn';b.textContent='Arxivni yuklab olish';b.onclick=()=>save2(nm,zb);$('gN').appendChild(document.createTextNode(' '));$('gN').appendChild(b)}
     toast(sel.length+' ta litsenziya tayyor');G=[];$('gTW').hidden=true;$('gSum').textContent='';$('gZip').value='';gZipFile=null;$('gRead').disabled=true;
   }catch(e){$('gN').textContent='Xato: '+(e&&e.code==='loading'?'baza hali yuklanmoqda.':'tayyorlab bo\'lmadi. Qaytadan urinib ko\'ring.')}
@@ -822,13 +822,13 @@ $('dGo').addEventListener('click',async()=>{if(dBusy)return;const names=dNames()
     for(let i=0;i<names.length;i++){const lat=names[i],num=dNumAt(i);$('dBarW').hidden=false;$('dBar').style.width=(i/names.length*100)+'%';$('dN').textContent=`${i+1} / ${names.length}: ${lat}`;
       drawD(cv,dData(lat,num));const jpg=cv.toDataURL('image/jpeg',.92);
       const one=new J({orientation:'portrait',unit:'mm',format:'a4'});one.addImage(jpg,'JPEG',0,0,210,297);const base=(pad(i+1)+' '+num+' '+lat).replace(/[\\/:*?"<>|]+/g,'-');
-      out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});if(i)all.addPage('a4','portrait');all.addImage(jpg,'JPEG',0,0,210,297);
+      out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});out.file('PNG/'+base+'.png',cv.toDataURL('image/png').split(',')[1],{base64:true});if(i)all.addPage('a4','portrait');all.addImage(jpg,'JPEG',0,0,210,297);
       const id=byNum.get(num);const old=id?rows.get(id):{};
       await put(id||newId(),{...old,name:old.name||lat.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase()),lat,cat:'D',num,from,to,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',hist:Array.isArray(old.hist)?old.hist:[],course:$('dPlace').value.trim()+', '+$('dWhen').value.trim(),coursePlace:$('dPlace').value.trim(),courseWhen:$('dWhen').value.trim(),courseS:$('dS').value,courseE:$('dE').value,updated:Date.now()});
     }
     out.file('_HAMMASI.pdf',all.output('blob'));$('dBar').style.width='100%';$('dN').textContent='Arxiv yig\'ilmoqda...';
     const zb=await out.generateAsync({type:'blob'});const nm=((note||'guruh')+' D litsenziyalar.zip').replace(/[\\/:*?"<>|]+/g,'-');const ok=await save2(nm,zb);
-    $('dN').textContent=`${names.length} ta D litsenziya tayyor va bazaga qo'shildi. Arxivda PDF va JPG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: qayta tayyorlamang, pastdagi tugmani bosing.');
+    $('dN').textContent=`${names.length} ta D litsenziya tayyor va bazaga qo'shildi. Arxivda PDF, JPG va PNG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: qayta tayyorlamang, pastdagi tugmani bosing.');
     if(!ok){const b=document.createElement('button');b.className='btn';b.textContent='Arxivni yuklab olish';b.onclick=()=>save2(nm,zb);$('dN').appendChild(document.createTextNode(' '));$('dN').appendChild(b)}
     toast(names.length+' ta D litsenziya tayyor');$('dNames').value='';$('dNum').value=nextNum('D',from);dRender();
   }catch(e){$('dN').textContent='Xato: '+(e&&e.code==='loading'?'baza hali yuklanmoqda.':'tayyorlab bo\'lmadi. Qaytadan urinib ko\'ring.')}
