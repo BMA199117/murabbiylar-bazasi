@@ -31,6 +31,7 @@
 
 <div class="card">
   <b>2. Yuklash</b>
+  <p><label><input type="checkbox" id="phOnly"> Faqat rasmlarni yangilash (ma'lumotlar o'zgarmaydi, eski rasm o'chiriladi)</label></p>
   <p><button id="go" disabled>Yuklashni boshlash</button></p>
   <progress id="pg" value="0" max="1"></progress>
   <p id="st" class="muted">To'xtab qolsa, sahifani yangilab qayta bosing: yuklanganlari qayta yuklanmaydi.</p>
@@ -74,6 +75,40 @@ $('dir').addEventListener('change',async()=>{
 const bOf=id=>{let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return 'b'+String(h%64).padStart(2,'0')};
 async function retry(fn){for(let t=0;;t++){try{return await fn()}catch(e){if(t>=4)throw e;await new Promise(r=>setTimeout(r,1000*2**t))}}}
 
+async function photosOnly(docs){
+  const where=new Map(),byLat=new Map();
+  for(const d of docs)for(const [id,r] of Object.entries((d.data||{}).items||{})){const bid=d.path.split('/')[1];where.set(id,{bid,r});const k=(r.lat||r.name||'').toUpperCase().replace(/\s+/g,' ').trim();if(k&&r.src==='arxiv')byLat.set(k,{id,bid,r})}
+  const list=[];
+  for(const p of people){if(!p.photoFile||!files.get(p.photoFile))continue;let ex=where.get(p.id);let id=p.id;
+    if(!ex){const e2=byLat.get((p.rec.lat||'').toUpperCase().replace(/\s+/g,' ').trim());if(e2){ex=e2;id=e2.id}}
+    if(!ex||ex.r.src!=='arxiv')continue;list.push({p,id,bid:ex.bid})}
+  const total=list.length;$('pg').max=total;let n=0,bad=0;log(`${total} ta murabbiyning rasmi yangilanadi.`);
+  const byB={};
+  for(const it of list){
+    try{
+      let pid=done['ph2:'+it.id];
+      if(!pid){const f=files.get(it.p.photoFile);pid=crypto.randomUUID().replace(/-/g,'');
+        await retry(async()=>{const {error}=await sb.storage.from('files').upload(pid,new Blob([await f.arrayBuffer()],{type:'image/jpeg'}),{contentType:'image/jpeg',upsert:true});if(error)throw error});
+        done['ph2:'+it.id]=pid;saveDone()}
+      (byB[it.bid]??=[]).push([it.id,pid]);
+    }catch(e){bad++}
+    $('pg').value=++n;$('st').textContent=`Rasmlar: ${n} / ${total}`;
+  }
+  let m=0;
+  for(const bid of Object.keys(byB)){
+    await retry(async()=>{
+      const {data,error}=await sb.from('docs').select('data').eq('path','coachBuckets/'+bid).single();if(error)throw error;
+      const items={},old=[];
+      for(const [id,pid] of byB[bid]){const r=(data.data.items||{})[id];if(!r||r.photo===pid)continue;if(r.photo)old.push(r.photo);items[id]={...r,photo:pid}}
+      if(Object.keys(items).length){const {error:e2}=await sb.rpc('import_merge',{bid,items});if(e2)throw e2}
+      m+=Object.keys(items).length;
+      if(old.length)await sb.storage.from('files').remove(old);
+    });
+    $('st').textContent=`Bazada yangilandi: ${m}`;
+  }
+  log(`Tayyor: ${m} ta rasm yangilandi.`+(bad?` ${bad} tasi yuklanmadi, qayta bosing.`:''),'ok');$('st').textContent='Tayyor.';
+}
+
 $('go').addEventListener('click',async()=>{
   $('go').disabled=true;$('dir').disabled=true;
   try{
@@ -82,6 +117,7 @@ $('go').addEventListener('click',async()=>{
     if(error)throw error;
     const byLat=new Map();
     for(const d of docs)for(const [id,r] of Object.entries((d.data||{}).items||{})){const k=(r.lat||r.name||'').toUpperCase().replace(/\s+/g,' ').trim();if(k)byLat.set(k,{id,bid:d.path.split('/')[1],r})}
+    if($('phOnly').checked){await photosOnly(docs);return}
     const todo=[];let skipped=0;
     for(const p of people){
       const k=p.rec.lat.toUpperCase().replace(/\s+/g,' ').trim(), ex=byLat.get(k);
