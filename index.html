@@ -376,7 +376,7 @@ function render(){
   list.sort((a,b)=>D?dupKey(a[1]).localeCompare(dupKey(b[1]))||(a[1].updated||0)-(b[1].updated||0):cmp(a[1],b[1]));
   const shown=list.slice(0,limit);
   $('cnt').textContent=list.length===all.length?`${all.length} ta yozuv`:`${list.length} ta topildi (jami ${all.length})`;
-  $('tb').innerHTML=shown.map(([id,r])=>{const[pc,pt]=pillTxt(left(r));const sc=stat(r);return`<tr tabindex="0" class="r-${sc}${SEL.has(id)?' sel':''}" data-id="${esc(id)}"><td class="ck"><input type="checkbox" class="rck" ${SEL.has(id)?'checked':''} aria-label="Tanlash"></td><td><div class="who"><span class="av">${r.photo?`<img src="${esc(__blobUrl(r.photo))}" alt="" loading="lazy">`:esc(ini(r.name))}</span><div><div class="nm">${esc(r.name)}</div>${r.club?`<div class="cl">${esc(r.club)}</div>`:''}</div></div></td><td>${esc(r.region)}</td><td><span class="cat c${esc(r.cat)}">${esc(r.cat)}</span></td><td>${esc(r.num)}</td><td class="d">${human(r.from)}</td><td class="d">${human(r.to)}</td><td class="d"><span class="pill ${pc}">${esc(pt)}</span></td></tr>`}).join('');
+  $('tb').innerHTML=shown.map(([id,r])=>{const[pc,pt]=pillTxt(left(r));const sc=stat(r);return`<tr tabindex="0" class="r-${sc}${SEL.has(id)?' sel':''}" data-id="${esc(id)}"><td class="ck"><input type="checkbox" class="rck" ${SEL.has(id)?'checked':''} aria-label="Tanlash"></td><td><div class="who"><span class="av">${r.photo?`<img crossorigin="anonymous" src="${esc(__blobUrl(r.photo))}" alt="" loading="lazy">`:esc(ini(r.name))}</span><div><div class="nm">${esc(r.name)}</div>${r.club?`<div class="cl">${esc(r.club)}</div>`:''}</div></div></td><td>${esc(r.region)}</td><td><span class="cat c${esc(r.cat)}">${esc(r.cat)}</span></td><td>${esc(r.num)}</td><td class="d">${human(r.from)}</td><td class="d">${human(r.to)}</td><td class="d"><span class="pill ${pc}">${esc(pt)}</span></td></tr>`}).join('');
   $('more').hidden=list.length<=limit;$('more').textContent=`Yana ko'rsatish (${list.length-limit} ta qoldi)`;
   const em=$('empty');em.hidden=list.length>0;
   em.textContent=all.length?'Bu filtrlarga mos murabbiy topilmadi.':'Bazada hali murabbiy yo\'q. "+ Murabbiy qo\'shish" tugmasini bosing yoki Excel jadvalingizni import qiling.';
@@ -510,7 +510,7 @@ $('bulkDel').addEventListener('click',async()=>{
 $('tb').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr');if(tr)openP(tr.dataset.id)}});
 let pId=null;
 function openP(id){const r=rows.get(id);if(!r)return;pId=id;
-  $('pPh').innerHTML=esc(ini(r.name));if(r.photo){const im=new Image();im.onload=()=>{if(pId!==id)return;const c=framed(im,600,800);c.setAttribute('aria-label',r.name||'');c.style.cssText='width:100%;height:100%;display:block';$('pPh').innerHTML='';$('pPh').appendChild(c)};im.src=__blobUrl(r.photo)}
+  $('pPh').innerHTML=esc(ini(r.name));if(r.photo){const im=new Image();im.onload=()=>{if(pId!==id)return;const c=framed(im,600,800);c.setAttribute('aria-label',r.name||'');c.style.cssText='width:100%;height:100%;display:block';$('pPh').innerHTML='';$('pPh').appendChild(c)};im.crossOrigin='anonymous';im.src=__blobUrl(r.photo)}
   $('pName').textContent=r.name||'';$('pLat').textContent=r.lat||'';
   const[pc,pt]=pillTxt(left(r));$('pBadge').innerHTML=`<span class="cat c${esc(r.cat)}">${esc(r.cat)}</span> <span class="pill ${pc}">${esc(pt)}</span>`;
   const f=[['Tug\'ilgan sana',human(r.bd)],['JSHSHIR',r.pin],['Pasport',r.pass],['Viloyat',r.region],['Kurs',r.course],['Klub',r.club],['Telefon',r.phone],['Izoh',r.note]].filter(x=>x[1]&&x[1]!=='—');
@@ -533,7 +533,7 @@ $('more').addEventListener('click',()=>{limit+=200;render()});
 let settings={},sdoc=null,lEdit=null,photoBlob=null,photoId='',passBlob=null,photoImg=null;
 (async()=>{try{const db=window.claude&&await claude.use('db');if(!db)return;sdoc=db.doc('settings/main');sdoc.onSnapshot(s=>{settings=s.exists?{...s.data()}:{};loadTpl();loadTplD()},()=>{})}catch(e){}})();
 function fillSet(){$('lOrg').value=settings.org??'';$('lPlace').value=settings.place??'Uzbekistan';$('lDx').value=settings.dx||0;$('lDy').value=settings.dy||0;loadTpl()}
-let tplImg=null,tplId='';function loadTpl(){const id=settings.tpl||'';if(id===tplId&&tplImg)return draw();tplId=id;tplImg=null;if(!id){draw();return}const im=new Image();im.onload=()=>{if(tplId===id){tplImg=im;draw()}};im.onerror=()=>draw();im.src=__blobUrl(id)}
+let tplImg=null,tplId='';function loadTpl(){const id=settings.tpl||'';if(id===tplId&&tplImg)return draw();tplId=id;tplImg=null;if(!id){draw();return}const im=new Image();im.onload=()=>{if(tplId===id){tplImg=im;draw()}};im.onerror=()=>draw();im.crossOrigin='anonymous';im.src=__blobUrl(id)}
 $('lReg').innerHTML='<option value="">Tanlang</option>'+opt(REG);$('lCat').innerHTML=opt(AFC);
 function nextNum(cat,from){const y=(from||iso(today())).slice(2,4);let n=0;const re=new RegExp('^'+cat+'-'+y+'/(\\d+)$','i');for(const r of rows.values()){const m=re.exec(r.num||'');if(m)n=Math.max(n,+m[1]);for(const h of(Array.isArray(r.hist)?r.hist:[])){const k=re.exec(h.num||'');if(k)n=Math.max(n,+k[1])}}return cat+'-'+y+'/'+String(n+1).padStart(4,'0')}
 function setUp(lab,txt,url){const l=$(lab);const sp=l.querySelector('span');if(url){sp.innerHTML='';const im=new Image();im.src=url;im.alt='';sp.appendChild(im)}else sp.innerHTML=txt}
@@ -546,7 +546,7 @@ function openL(id){
   $('lName').value=r.name||'';$('lBd').value=r.bd||'';$('lPin').value=r.pin||'';$('lPassNo').value=r.pass||'';$('lReg').value=r.region||'';$('lClub').value=r.club||'';
   $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||iso(today());$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;
   $('lLat').dataset.t=r.lat?'1':'';fillSet();
-  if(photoId){const im=new Image();im.onload=()=>{photoImg=im;draw()};im.src=__blobUrl(photoId)}
+  if(photoId){const im=new Image();im.onload=()=>{photoImg=im;draw()};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
   $('ovE').classList.remove('open');$('ovL').classList.add('open');draw();
 }
 $('licB').addEventListener('click',()=>openL());
@@ -779,7 +779,7 @@ const CY={'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'
 function toLat(t){if(!/[а-яёўқғҳ]/i.test(t))return t;return[...t].map((c,i,a)=>{const l=c.toLowerCase();if(l==='е'&&(i===0||/[\s\-аеёиоуўэюя]/i.test(a[i-1])))return'ye';const r=CY[l];return r===undefined?c:r}).join('')}
 function dNames(){return $('dNames').value.split(/\r?\n/).map(l=>toLat(l.replace(/^\s*\d+\s*[.)\-]?\s*/,'')).replace(/\s+/g,' ').trim().toUpperCase()).filter(Boolean)}
 function dNumAt(k){const m=/^(.*?)(\d+)$/.exec($('dNum').value.trim());if(!m)return'';return m[1]+String(+m[2]+k).padStart(m[2].length,'0')}
-let tplDImg=null,tplDId='';function loadTplD(){const id=settings.tplD||'';if(id===tplDId&&tplDImg)return drawDPrev();tplDId=id;tplDImg=null;if(!id){drawDPrev();return}const im=new Image();im.onload=()=>{if(tplDId===id){tplDImg=im;drawDPrev()}};im.onerror=()=>drawDPrev();im.src=__blobUrl(id)}
+let tplDImg=null,tplDId='';function loadTplD(){const id=settings.tplD||'';if(id===tplDId&&tplDImg)return drawDPrev();tplDId=id;tplDImg=null;if(!id){drawDPrev();return}const im=new Image();im.onload=()=>{if(tplDId===id){tplDImg=im;drawDPrev()}};im.onerror=()=>drawDPrev();im.crossOrigin='anonymous';im.src=__blobUrl(id)}
 function drawD(cv,d){const W=tplDImg?tplDImg.naturalWidth:1174,H=tplDImg?tplDImg.naturalHeight:1660;if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;
   const x=cv.getContext('2d'),k=W/1174;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
   if(tplDImg)x.drawImage(tplDImg,0,0,W,H);else{x.fillStyle='#f4f5f8';x.fillRect(0,0,W,H);x.fillStyle='#8a90a6';x.font='600 40px Arial, sans-serif';x.textAlign='center';x.fillText('D blanka yuklanmagan',W/2,H/2)}
