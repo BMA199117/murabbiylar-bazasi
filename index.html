@@ -408,10 +408,14 @@ function rebuild(){rows=new Map();for(const it of buckets.values())for(const k i
 })();
 async function setB(bid,items){
   if(!fresh)throw{code:'loading'};
+  const prev=buckets.get(bid)||{};
   buckets.set(bid,items);rebuild();render();
   if(!coll)return;
-  const run=async()=>{try{await coll.doc(bid).set({items})}catch(e){
-    if(e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,2000));return coll.doc(bid).set({items})}
+  // write only what changed, so records added elsewhere meanwhile are never overwritten
+  const chg={},rm=Object.keys(prev).filter(k=>!(k in items));for(const k in items)if(JSON.stringify(items[k])!==JSON.stringify(prev[k]))chg[k]=items[k];
+  const ref=coll.doc(bid),wr=()=>ref.patch?ref.patch(chg,rm):ref.set({items});
+  const run=async()=>{try{await wr()}catch(e){
+    if(e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,2000));return wr()}
     if(e&&e.code==='invalid_argument'){ro=true;note('Sizda faqat ko\'rish huquqi bor: o\'zgarishlar saqlanmadi.',1)}
     throw e}};
   const p=(q8[bid]||Promise.resolve()).catch(()=>{}).then(run);q8[bid]=p;return p;

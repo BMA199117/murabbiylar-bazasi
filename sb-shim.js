@@ -82,6 +82,11 @@ function docRef(path) {
       if (error) throw mapErr(error);
       if (ids.size) await signIds(ids);
     },
+    async patch(set, del) {
+      const { error } = await sb.rpc('patch_items', { p_path: path, p_set: set || {}, p_del: del || [] });
+      if (error) throw mapErr(error);
+      const ids = collectIds(set || {}, new Set()); if (ids.size) await signIds(ids);
+    },
     async delete() {
       const { error } = await sb.from('docs').delete().eq('path', path);
       if (error) throw mapErr(error);
@@ -322,7 +327,9 @@ async function importDlg() {
       }
       const docs = man.docs || [];
       for (let i = 0; i < docs.length; i += 20) {
-        const { error } = await sb.from('docs').upsert(docs.slice(i, i + 20).map(x => ({ path: x.path, data: x.data })));
+        const part = docs.slice(i, i + 20), whole = part.filter(x => !(x.data && x.data.items));
+        for (const x of part) if (x.data && x.data.items) { const { error } = await sb.rpc('patch_items', { p_path: x.path, p_set: x.data.items, p_del: [] }); if (error) throw error; }
+        const { error } = whole.length ? await sb.from('docs').upsert(whole.map(x => ({ path: x.path, data: x.data }))) : { error: null };
         if (error) throw error;
         st(`Ma'lumotlar: ${Math.min(i + 20, docs.length)} / ${docs.length}`);
       }
