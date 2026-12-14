@@ -49,15 +49,18 @@ const done=(()=>{try{return JSON.parse(localStorage.getItem(DONE_KEY)||'{}')}cat
 const saveDone=()=>{try{localStorage.setItem(DONE_KEY,JSON.stringify(done))}catch(e){}};
 function ready(){$('go').disabled=!(admin&&people)}
 
-(async()=>{
+async function checkAuth(){
   const {data:{session}}=await sb.auth.getSession();
-  if(!session){$('auth').innerHTML='Avval <a href="./">asosiy sahifada</a> Google orqali kiring, keyin shu sahifani qayta oching.';return}
+  if(!session){$('auth').innerHTML='Bu brauzerda hali kirilmagan. <a href="./" target="_blank">Asosiy sahifani</a> shu brauzerda oching, Google orqali kiring, keyin shu sahifaga qayting: holat o\'zi yangilanadi.';admin=false;ready();return}
   const email=(session.user.email||'').toLowerCase();
   const {data}=await sb.from('members').select('role').eq('email',email).maybeSingle();
   admin=data&&data.role==='admin';
   $('auth').innerHTML=admin?`<span class="ok">✓ ${email} (admin) sifatida kirdingiz.</span>`:`<span class="bad">${email}: yuklash uchun admin huquqi kerak.</span>`;
   ready();
-})();
+}
+checkAuth();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!admin)checkAuth()});
+window.addEventListener('storage',e=>{if(!admin&&e.key&&e.key.startsWith('sb-'))checkAuth()});
 
 $('dir').addEventListener('change',async()=>{
   files=new Map();let pj=null;
