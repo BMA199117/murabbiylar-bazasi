@@ -350,7 +350,10 @@ const ld=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+
 const human=s=>{const d=ld(s);return d?pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'+d.getFullYear():''};
 const plus3=s=>{const d=ld(s);if(!d)return'';d.setFullYear(d.getFullYear()+3);return iso(d)};
 const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
-const left=r=>{const d=ld(r.to);return d?Math.round((d-today())/864e5):null};
+const RK={D:0,C:1,B:2,A:3,Pro:4};
+// coaches progress C->B->A->Pro: status follows the highest licence held (latest one if tied)
+const topLic=r=>{let t={cat:r.cat,to:r.to};for(const h of(Array.isArray(r.hist)?r.hist:[])){const a=RK[h.cat]??-1,b=RK[t.cat]??-1;if(a>b||(a===b&&(h.to||'')>(t.to||'')))t=h}return t};
+const left=r=>{const d=ld(topLic(r).to);return d?Math.round((d-today())/864e5):null};
 const stat=r=>{const n=left(r);return n===null?'n':n<0?'x':n<=TH?'s':'o'};
 const ini=n=>(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
@@ -516,7 +519,7 @@ function openP(id){const r=rows.get(id);if(!r)return;pId=id;
   const f=[['Tug\'ilgan sana',human(r.bd)],['JSHSHIR',r.pin],['Pasport',r.pass],['Viloyat',r.region],['Kurs',r.course],['Klub',r.club],['Telefon',r.phone],['Izoh',r.note]].filter(x=>x[1]&&x[1]!=='—');
   $('pDl').innerHTML=f.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   const L=[{cat:r.cat,num:r.num,from:r.from,to:r.to,now:1},...[...(r.hist||[])].reverse()];
-  $('pLic').innerHTML=L.map(l=>{const n=(()=>{const d=ld(l.to);return d?Math.round((d-today())/864e5):null})();const[c,t]=l.now?pillTxt(n):(n!==null&&n<0?['p-n','tugagan']:['p-n','almashtirilgan']);
+  $('pLic').innerHTML=L.map(l=>{const n=(()=>{const d=ld(l.to);return d?Math.round((d-today())/864e5):null})();const tr=RK[topLic(r).cat]??-1,lo=(RK[l.cat]??-1)<tr;const[c,t]=l.now&&!lo?pillTxt(left(r)):(lo?['p-n','yuqori toifa olingan']:n!==null&&n<0?['p-n','tugagan']:['p-n','almashtirilgan']);
     return`<div class="lc${l.now?' now':''}"><span class="cat c${esc(l.cat)}">${esc(l.cat)}</span><div><div class="ln">${l.cat==='D'?'UFA':'AFC'} ${esc(l.cat)} litsenziya${l.num?' · '+esc(l.num):''}</div><div class="ld">${human(l.from)} — ${human(l.to)}${l.now?' · joriy':''}</div></div><span class="pill ${c}">${esc(t)}</span></div>`}).join('');
   $('pLicB').hidden=ro;$('pEdit').hidden=ro;
   $('ovP').classList.add('open')}
