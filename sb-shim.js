@@ -131,7 +131,9 @@ const db = {
 const assets = {
   async upload(file) {
     const id = crypto.randomUUID().replace(/-/g, '');
-    const { error } = await sb.storage.from(BUCKET).upload(id, file, { contentType: file.type || 'image/jpeg', upsert: false });
+    const ct = /^image\/(jpeg|png|webp)$/.test(file.type) ? file.type : 'image/jpeg';
+    const body = file.type === ct ? file : new Blob([await file.arrayBuffer()], { type: ct });
+    const { error } = await sb.storage.from(BUCKET).upload(id, body, { contentType: ct, upsert: false });
     if (error) throw mapErr(error);
     await signIds([id]);
     return { id, url: window.__blobUrl(id) };
@@ -313,7 +315,7 @@ async function importDlg() {
       let n = 0;
       for (const name of blobs) {
         const id = name.slice(6).replace(/\.[a-z]+$/i, '');
-        const data = await z.file(name).async('blob');
+        const raw = await z.file(name).async('arraybuffer'); const data = new Blob([raw], { type: 'image/jpeg' });
         const { error } = await sb.storage.from(BUCKET).upload(id, data, { contentType: 'image/jpeg', upsert: true });
         if (error) throw error;
         st(`Rasmlar: ${++n} / ${blobs.length}`);
