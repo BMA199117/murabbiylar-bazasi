@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arxivni yuklash</title>
+<style>
+  body{font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:720px;margin:0 auto;padding:24px 16px;color:#16205c;background:#f6f7fb}
+  h1{font-size:24px;margin:0 0 8px}
+  .card{background:#fff;border:1px solid #dde1ee;border-radius:12px;padding:18px;margin:16px 0}
+  button{font:inherit;background:#16205c;color:#fff;border:0;border-radius:8px;padding:10px 18px;cursor:pointer}
+  button:disabled{opacity:.45;cursor:default}
+  .muted{color:#5b6280;font-size:14px}
+  progress{width:100%;height:18px}
+  #log{white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;background:#0f1530;color:#d7dcf5;border-radius:8px;padding:12px;max-height:260px;overflow:auto}
+  .ok{color:#137a3a}.bad{color:#b3261e}
+</style>
+</head>
+<body>
+<h1>Arxiv litsenziyalarini yuklash</h1>
+<p class="muted">Asl fayllar yuklanmaydi. Faqat ma'lumotlar va kichik rasm (≈20 KB) bazaga qo'shiladi. Mavjud murabbiylar o'zgarmaydi.</p>
+
+<div class="card" id="auth">Tekshirilmoqda…</div>
+
+<div class="card">
+  <b>1. Papkani tanlang</b>
+  <p class="muted">D:\Barcha litsenziyalar\_yuklash ichidagi <b>1-namuna</b> (15 ta) yoki <b>2-hammasi</b> (4310 ta) papkasini tanlang.</p>
+  <input type="file" id="dir" webkitdirectory directory multiple>
+  <p id="info" class="muted"></p>
+</div>
+
+<div class="card">
+  <b>2. Yuklash</b>
+  <p><button id="go" disabled>Yuklashni boshlash</button></p>
+  <progress id="pg" value="0" max="1"></progress>
+  <p id="st" class="muted">To'xtab qolsa, sahifani yangilab qayta bosing: yuklanganlari qayta yuklanmaydi.</p>
+  <div id="log"></div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+const SB_URL='https://rijsqxaujuhhtsnkpzke.supabase.co', SB_KEY='sb_publishable_tRojwxX2JKu_EHNE9bIugg_vqerybhq';
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,flowType:'pkce'}});
+const $=id=>document.getElementById(id);
+const log=(t,c)=>{const d=document.createElement('div');if(c)d.className=c;d.textContent=t;$('log').appendChild(d);$('log').scrollTop=1e9};
+let admin=false, people=null, files=new Map();
+const DONE_KEY='arxivImportDone';
+const done=(()=>{try{return JSON.parse(localStorage.getItem(DONE_KEY)||'{}')}catch(e){return{}}})();
+const saveDone=()=>{try{localStorage.setItem(DONE_KEY,JSON.stringify(done))}catch(e){}};
+function ready(){$('go').disabled=!(admin&&people)}
+
+(async()=>{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session){$('auth').innerHTML='Avval <a href="./">asosiy sahifada</a> Google orqali kiring, keyin shu sahifani qayta oching.';return}
+  const email=(session.user.email||'').toLowerCase();
+  const {data}=await sb.from('members').select('role').eq('email',email).maybeSingle();
+  admin=data&&data.role==='admin';
+  $('auth').innerHTML=admin?`<span class="ok">✓ ${email} (admin) sifatida kirdingiz.</span>`:`<span class="bad">${email}: yuklash uchun admin huquqi kerak.</span>`;
+  ready();
+})();
+
+$('dir').addEventListener('change',async()=>{
+  files=new Map();let pj=null;
+  for(const f of $('dir').files){const p=f.webkitRelativePath.split('/').slice(1).join('/');files.set(p,f);if(p==='people.json')pj=f}
+  if(!pj){$('info').textContent='Bu papkada people.json topilmadi.';people=null;ready();return}
+  people=JSON.parse(await pj.text());
+  $('info').textContent=`${people.length} ta murabbiy, ${people.filter(p=>p.photoFile).length} tasida rasm bor.`;
+  ready();
+});
+
+const bOf=id=>{let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return 'b'+String(h%64).padStart(2,'0')};
+async function retry(fn){for(let t=0;;t++){try{return await fn()}catch(e){if(t>=4)throw e;await new Promise(r=>setTimeout(r,1000*2**t))}}}
+
+$('go').addEventListener('click',async()=>{
+  $('go').disabled=true;$('dir').disabled=true;
+  try{
+    log('Bazadagi mavjud yozuvlar o\'qilmoqda…');
+    const {data:docs,error}=await sb.from('docs').select('path,data').eq('coll','coachBuckets');
+    if(error)throw error;
+    const byLat=new Map();
+    for(const d of docs)for(const [id,r] of Object.entries((d.data||{}).items||{})){const k=(r.lat||r.name||'').toUpperCase().replace(/\s+/g,' ').trim();if(k)byLat.set(k,{id,bid:d.path.split('/')[1],r})}
+    const todo=[];let skipped=0;
+    for(const p of people){
+      const k=p.rec.lat.toUpperCase().replace(/\s+/g,' ').trim(), ex=byLat.get(k);
+      if(ex&&ex.id!==p.id){
+        if(ex.r.src!=='arxiv'||(ex.r.bd&&p.rec.bd&&ex.r.bd!==p.rec.bd)){skipped++;continue}   // a real coach already on the site: leave untouched
+        p.id=ex.id;p.bid=ex.bid;                                                         // same archive person imported before: update it
+      }
+      if(!(ex&&ex.id!==p.id))p.bid=bOf(p.id);   // same bucket rule as the main site
+      todo.push(p);
+    }
+    if(skipped)log(`${skipped} ta murabbiy saytda allaqachon bor, ular o'zgartirilmadi.`);
+    const total=todo.length;$('pg').max=total*2;let n=0;
+    // 1. photos
+    for(const p of todo){
+      if(p.photoFile&&!done['ph:'+p.id]){
+        const f=files.get(p.photoFile);
+        if(f){const pid=crypto.randomUUID().replace(/-/g,'');
+          await retry(async()=>{const {error}=await sb.storage.from('files').upload(pid,new Blob([await f.arrayBuffer()],{type:'image/jpeg'}),{contentType:'image/jpeg',upsert:true});if(error)throw error});
+          done['ph:'+p.id]=pid;saveDone()}
+      }
+      if(done['ph:'+p.id])p.rec.photo=done['ph:'+p.id];
+      $('pg').value=++n;$('st').textContent=`Rasmlar: ${n} / ${total}`;
+    }
+    log('Rasmlar yuklandi.','ok');
+    // 2. records, by bucket
+    const g={};for(const p of todo)(g[p.bid]??=[]).push(p);
+    for(const bid of Object.keys(g)){
+      const list=g[bid];
+      for(let i=0;i<list.length;i+=80){
+        const chunk=list.slice(i,i+80),items={};for(const p of chunk)items[p.id]=p.rec;
+        await retry(async()=>{const {error}=await sb.rpc('import_merge',{bid,items});if(error)throw error});
+        n+=chunk.length;$('pg').value=n;$('st').textContent=`Ma'lumotlar: ${n-total} / ${total}`;
+      }
+    }
+    log(`Tayyor: ${total} ta murabbiy bazaga qo'shildi. Asosiy sahifani yangilang.`,'ok');
+    $('st').textContent='Tayyor.';
+  }catch(e){log('Xato: '+(e.message||e),'bad');$('go').disabled=false}
+});
+</script>
+</body>
+</html>
