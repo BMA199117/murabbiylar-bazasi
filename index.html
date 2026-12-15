@@ -361,8 +361,12 @@ function note(t,w){const e=$('note');e.textContent=t;e.classList.toggle('warn',!
 
 function pillTxt(n){if(n===null)return['p-n','sana yo\'q'];if(n<0)return['p-x',Math.abs(n)+' kun oldin tugagan'];if(n===0)return['p-s','bugun tugaydi'];const s=stat({to:iso(new Date(today().getTime()+n*864e5))});return[s==='s'?'p-s':'p-o',n>365?(n/365).toFixed(1).replace('.',',')+' yil':n+' kun']}
 
+// same coach saved twice (same name + birth year, or same JSHSHIR): only the highest category is listed
+function supSet(){const g=new Map();for(const[id,r]of rows){const y=(r.bd||'').slice(0,4),n=(r.lat||latOf(r.name||'')||'').toUpperCase().replace(/\s+/g,' ').trim();
+  for(const k of[r.pin&&r.pin.length===14?'p'+r.pin:'',y&&n?'n'+n+'|'+y:''])if(k)(g.get(k)||g.set(k,[]).get(k)).push([id,RK[r.cat]??-1])}
+  const S=new Set();for(const l of g.values()){if(l.length<2)continue;const m=Math.max(...l.map(x=>x[1]));for(const[id,k]of l)if(k<m)S.add(id)}return S}
 function render(){
-  const all=[...rows.entries()];
+  const SUP=supSet(),all=[...rows.entries()].filter(([id])=>$('fs').value==='dup'||!SUP.has(id));
   const c={x:0,s:0,o:0,n:0};const cc={Pro:0,A:0,B:0,C:0,D:0};
   for(const[,r]of all){c[stat(r)]++;if(cc[r.cat]!==undefined)cc[r.cat]++}
   $('nAll').textContent=all.length;$('nX').textContent=c.x;$('nS').textContent=c.s;$('nO').textContent=c.o;
