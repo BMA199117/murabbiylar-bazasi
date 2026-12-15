@@ -603,13 +603,10 @@ function framed(ph,W,H){W=Math.round(W);H=Math.round(H);const o=document.createE
       while(tp<b&&!rowHas(tp))tp++;while(l<r&&!colHas(l))l++;while(r>l&&!colHas(r))r--;b=TH-1}}
   if(!white){const s=Math.max(W/sw,H/sh);x.drawImage(ph,(W-sw*s)/2,0,sw*s,sh*s);return o}
   let cr=0,cg=0,cb=0,cn=0;for(let y=0;y<TH;y++)for(const X of[0,1,TW-2,TW-1]){const i=(y*TW+X)*4;if(wh(i)){cr+=d[i];cg+=d[i+1];cb+=d[i+2];cn++}}
-  const bg=cn?`rgb(${cr/cn|0},${cg/cn|0},${cb/cn|0})`:'#fff';x.fillStyle=bg;x.fillRect(0,0,W,H);
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
   const bx=l/k,by=tp/k,bw=(r-l+1)/k,bh=(b-tp+1)/k,nar=bw/bh<.75;
   const s=Math.min(W*.96/bw,H*(nar?.9:.82)/bh);const dw=bw*s,dh=bh*s,ox=(W-dw)/2;
   x.drawImage(ph,bx,by,bw,bh,ox,H-dh,dw,dh);
-  if(nar){const f=dw*.1,c0=bg.replace('rgb','rgba').replace(')',',1)'),c1=bg.replace('rgb','rgba').replace(')',',0)');
-    let g=x.createLinearGradient(ox,0,ox+f,0);g.addColorStop(0,c0);g.addColorStop(1,c1);x.fillStyle=g;x.fillRect(ox-1,H-dh,f+1,dh);
-    g=x.createLinearGradient(ox+dw,0,ox+dw-f,0);g.addColorStop(0,c0);g.addColorStop(1,c1);x.fillStyle=g;x.fillRect(ox+dw-f,H-dh,f+1,dh)}
   return o}
 function drawCard(cv,d,ph){
   const W=tplImg?tplImg.naturalWidth:2000,H=tplImg?tplImg.naturalHeight:1416;if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;
