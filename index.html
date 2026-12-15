@@ -232,7 +232,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <div class="pnm" id="pName"></div><div class="plat" id="pLat"></div><div id="pBadge"></div>
 <dl class="pdl" id="pDl"></dl></div></div>
 <h3 style="margin-top:18px">Litsenziyalar</h3><div class="plic" id="pLic"></div></div>
-<div class="row"><div><button type="button" class="btn" id="pEdit">Tahrirlash</button></div><div><button type="button" class="btn" data-close>Yopish</button><button type="button" class="btn dark" id="pLicB">Litsenziyani chiqarish</button></div></div>
+<div class="row"><div><button type="button" class="btn" id="pEdit">Tahrirlash</button></div><div><button type="button" class="btn" data-close>Yopish</button><button type="button" class="btn" id="pPrint">Chop etish</button><button type="button" class="btn dark" id="pLicB">Litsenziyani chiqarish</button></div></div>
 </div></div>
 <div class="ov" id="ovI"><div class="dlg imp">
 <div class="dh"><h2>Excel'dan import</h2><button type="button" class="x" data-close aria-label="Yopish">×</button></div><div class="db">
@@ -276,7 +276,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 </div>
 <div><div class="prev"><canvas id="lc" width="2000" height="1416" aria-label="Litsenziya ko'rinishi"></canvas>
 <p class="note" id="tplN" style="margin-top:10px"></p>
-<div class="acts"><button type="button" class="btn" id="dlPng">PNG yuklab olish</button><button type="button" class="btn" id="dlPdf">PDF yuklab olish</button></div></div></div>
+<div class="acts"><button type="button" class="btn" id="dlPng">PNG yuklab olish</button><button type="button" class="btn" id="dlPdf">PDF yuklab olish</button><button type="button" class="btn dark" id="lPrint">Chop etish</button></div></div></div>
 </div><p class="note warn" id="lErr" hidden style="margin-top:12px"></p></div>
 <div class="row"><span></span><div><button type="button" class="btn" data-close>Bekor qilish</button><button class="btn dark" type="submit" id="lSave">Bazaga saqlash va PDF olish</button></div></div>
 </form></div>
@@ -322,7 +322,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <p class="note" style="margin:8px 0 0">Word ro'yxatdan olish: <input type="file" id="dDocx" accept=".docx"></p>
 <div class="scroll" style="margin-top:12px;max-height:300px;overflow:auto"><table class="gt"><thead><tr><th>№</th><th>Litsenziyadagi ism</th><th>Raqam</th></tr></thead><tbody id="dTb"></tbody></table></div></div>
 <div><canvas id="dc" width="1174" height="1660" aria-label="D litsenziya ko'rinishi"></canvas>
-<p class="note" id="dTplN" style="margin:8px 0 0"></p>
+<p class="note" id="dTplN" style="margin:8px 0 0"></p><p style="margin:8px 0 0"><button type="button" class="btn dark" id="dPrint">Chop etish (birinchi ism)</button></p>
 <p class="note" style="margin:6px 0 0">Boshqa blanka: <input type="file" id="dTpl" accept="image/png,image/jpeg"></p></div>
 </div>
 <div class="bar2" id="dBarW" hidden><i id="dBar"></i></div>
@@ -532,6 +532,17 @@ function openP(id){const r=rows.get(id);if(!r)return;pId=id;
   $('pLicB').hidden=ro;$('pEdit').hidden=ro;
   $('ovP').classList.add('open')}
 $('pEdit').addEventListener('click',()=>{$('ovP').classList.remove('open');openE(pId)});
+function printCanvas(cv,land){
+  const url=cv.toDataURL('image/png'),f=document.createElement('iframe');f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  f.srcdoc=`<!doctype html><html><head><style>@page{size:A4 ${land?'landscape':'portrait'};margin:0}html,body{margin:0;padding:0}img{display:block;width:${land?'297mm':'210mm'};height:${land?'210mm':'297mm'};object-fit:contain}</style></head><body><img src="${url}"></body></html>`;
+  f.onload=()=>{const w=f.contentWindow,im=w.document.querySelector('img');const go=()=>{w.focus();w.print();setTimeout(()=>f.remove(),60000)};im.complete?go():im.onload=go};
+  document.body.appendChild(f)}
+const waitPhoto=async()=>{for(let i=0;i<50&&photoId&&!photoImg;i++)await new Promise(r=>setTimeout(r,100))};
+$('lPrint').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();printCanvas($('lc'),true)});
+$('dPrint').addEventListener('click',()=>{if(!tplDImg){toast('D blanka topilmadi');return}drawDPrev();printCanvas($('dc'),false)});
+$('pPrint').addEventListener('click',async()=>{const id=pId,r=rows.get(id)||{};$('ovP').classList.remove('open');
+  if(r.cat==='D'){await openD(id);for(let i=0;i<30&&!tplDImg;i++)await new Promise(ok=>setTimeout(ok,100));if(!tplDImg){toast('D blanka yuklanmadi');return}drawDPrev();printCanvas($('dc'),false)}
+  else{openL(id);for(let i=0;i<30&&!tplImg;i++)await new Promise(ok=>setTimeout(ok,100));if(!tplImg){toast('Blanka yuklanmadi, qayta urinib ko\'ring');return}await waitPhoto();if(document.fonts)await document.fonts.ready;draw();printCanvas($('lc'),true)}});
 $('pLicB').addEventListener('click',()=>{$('ovP').classList.remove('open');(rows.get(pId)||{}).cat==='D'?openD(pId):openL(pId)});
 
 // filters
