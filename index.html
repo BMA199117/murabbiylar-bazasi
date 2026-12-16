@@ -768,9 +768,11 @@ $('gTb').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if
   if(e.target.classList.contains('gon')){r.on=e.target.checked;tr.classList.toggle('off',!r.on);renum();return}
   const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep'||k==='pin'){if(k==='pin'&&!r.keepDoc)r.keep=dbNum(r)||r.keep;renum()}check3(r);const w=document.querySelector(`#gTb tr[data-w="${tr.dataset.i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}});
 $('gGo').addEventListener('click',async()=>{
-  renum();const sel=G.filter(r=>r.on);if(!sel.length||gBusy)return;const ren=isRen();if(ren){const m=sel.find(r=>!r.num);if(m){$('gN').textContent='Eski litsenziya raqami kiritilmagan qator bor: '+(m.lat||m.folder)+'.';return}}if(!tplImg){$('gN').textContent='Avval blankani yuklang.';return}
-  const miss=sel.find(r=>!r.lat||!r.bd);if(miss){$('gN').textContent='To\'ldirilmagan qator bor: '+(miss.folder)+'.';return}
-  const J=window.jspdf&&window.jspdf.jsPDF;if(!J){$('gN').textContent='PDF kutubxonasi yuklanmadi, sahifani yangilang.';return}
+  // problems are shown next to the button (toast) and the row is scrolled into view, so the user always sees why nothing happens
+  const gMsg=(t,r)=>{$('gN').textContent=t;toast(t);if(r){const i=G.indexOf(r),tr=document.querySelector(`#gTb tr[data-i="${i}"]`);if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.style.outline='3px solid #e0a100';setTimeout(()=>tr.style.outline='',4000)}}};
+  renum();const sel=G.filter(r=>r.on);if(gBusy)return;if(!sel.length){gMsg('Birorta qator tanlanmagan.');return}const ren=isRen();if(ren){const m=sel.find(r=>!r.num);if(m){gMsg('Eski litsenziya raqami kiritilmagan: '+(m.lat||m.folder),m);return}}if(!tplImg){gMsg('Avval blankani yuklang.');return}
+  const miss=sel.find(r=>!r.lat||!r.bd);if(miss){gMsg(((miss.lat?'Tug\'ilgan sana kiritilmagan: ':'Lotincha ism kiritilmagan: ')+(miss.lat||miss.name||miss.folder)),miss);return}
+  const J=window.jspdf&&window.jspdf.jsPDF;if(!J){gMsg('PDF kutubxonasi yuklanmadi, sahifani yangilang.');return}
   gBusy=true;$('gGo').disabled=true;
   try{await loadJs(LIBS.zip);const out=new JSZip();const all=new J({orientation:'landscape',unit:'mm',format:'a4'});
     const cat=$('gCat').value,from=$('gFrom').value,to=$('gTo').value||plus3(from),region=$('gReg').value,note=$('gNote').value.trim();
