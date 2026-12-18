@@ -114,9 +114,9 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:14px;overf
 <div id="login" hidden>
   <form class="panel" id="lForm">
     <h2 style="font-size:26px">Kurs to'lovlari nazorati</h2>
-    <p class="note" style="margin:0">Kirish uchun login va kodingizni yozing.</p>
+    <p class="note" style="margin:0">Xodimlar: login va kodni yozing. Admin: pastdagi Google tugmasini bosing.</p>
     <label>Login<input name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
-    <label>Kod<input name="pw" type="password" autocomplete="current-password" required></label>
+    <label>Kod<input name="pw" type="password" autocomplete="current-password"></label>
     <p id="lMsg" role="status"></p>
     <button type="submit" class="pri">Kirish</button>
     <button type="button" id="lGoogle">Google (Gmail) bilan kirish</button>
@@ -573,9 +573,12 @@ function supaClaude(){
     $('#bLogout').hidden=false;$('#bStaff').hidden=r!=='admin';loginOk(sess.user)}
   sb.auth.getSession().then(({data})=>afterAuth(data.session));
   sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')location.reload();if(ev==='SIGNED_IN'&&s&&!myRole)setTimeout(()=>afterAuth(s),0)});
-  $('#lGoogle').addEventListener('click',async()=>{msg('Google ochilmoqda…');const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)msg('Kirib bo\'lmadi: '+error.message)});
-  $('#lForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;let lg=f.login.value.trim().toLowerCase();const pw=f.pw.value;if(!lg||!pw)return;msg('Kirilmoqda…');
-    const email=lg.includes('@')?lg:lg+'@kt.local';
+  async function googleIn(){msg('Google ochilmoqda…');const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)msg('Kirib bo\'lmadi: '+error.message)}
+  $('#lGoogle').addEventListener('click',googleIn);
+  $('#lForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;let lg=f.login.value.trim().toLowerCase();const pw=f.pw.value;if(!lg)return;
+    if(lg.includes("@")){googleIn();return}
+    if(!pw){msg("Kodni yozing");return}msg("Kirilmoqda…");
+    const email=lg+'@kt.local';
     const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
     if(error){msg("Login yoki kod noto'g'ri.");return}msg('');afterAuth(data.session)});
   $('#lOut').addEventListener('click',()=>sb.auth.signOut());
