@@ -119,6 +119,7 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:14px;overf
     <label>Kod<input name="pw" type="password" autocomplete="current-password" required></label>
     <p id="lMsg" role="status"></p>
     <button type="submit" class="pri">Kirish</button>
+    <button type="button" id="lGoogle">Google (Gmail) bilan kirish</button>
     <p class="note" style="margin:0">Kodni unutgan bo'lsangiz, admin yangisini beradi.</p>
   </form>
   <div class="panel" id="lNo" hidden>
@@ -559,7 +560,7 @@ $('#zSave').addEventListener('click',async()=>{if(!zItems.length)return;const bt
 
 /* ---------- Supabase (internet sayt) ---------- */
 const SB_URL='https://rijsqxaujuhhtsnkpzke.supabase.co',SB_KEY='sb_publishable_tRojwxX2JKu_EHNE9bIugg_vqerybhq',BUCKET='kt-files';
-const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true}});
+const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,flowType:'pkce'}});
 let myRole=null;
 function supaClaude(){
   let loginOk;const loggedIn=new Promise(r=>loginOk=r);
@@ -571,7 +572,8 @@ function supaClaude(){
     myRole=r;L.hidden=true;$('#who').textContent=sess.user.email+' · '+({admin:'admin',editor:'xodim',viewer:"faqat ko'rish"}[r]||r);
     $('#bLogout').hidden=false;$('#bStaff').hidden=r!=='admin';loginOk(sess.user)}
   sb.auth.getSession().then(({data})=>afterAuth(data.session));
-  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')location.reload()});
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT')location.reload();if(ev==='SIGNED_IN'&&s&&!myRole)setTimeout(()=>afterAuth(s),0)});
+  $('#lGoogle').addEventListener('click',async()=>{msg('Google ochilmoqda…');const {error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error)msg('Kirib bo\'lmadi: '+error.message)});
   $('#lForm').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;let lg=f.login.value.trim().toLowerCase();const pw=f.pw.value;if(!lg||!pw)return;msg('Kirilmoqda…');
     const email=lg.includes('@')?lg:lg+'@kt.local';
     const {data,error}=await sb.auth.signInWithPassword({email,password:pw});
