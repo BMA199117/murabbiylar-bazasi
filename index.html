@@ -152,6 +152,9 @@ h3{font-size:20px;margin:4px 0 6px}
 .up:hover{border-color:var(--pitch)}
 .up img{max-width:100%;max-height:200px;border-radius:8px;display:block}
 .up input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.phb{grid-column:1/-1;display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap}.phb .btn{min-height:36px;padding:0 12px;font-size:14px}.phb .note{flex:1 1 200px;margin:0}.phb .warn,.gph .warn{color:var(--amber)}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.cmp figure{margin:0;display:grid;gap:10px;align-content:start}.cmp figcaption{font-weight:600;color:var(--ink)}.cmp canvas{width:100%;height:auto;max-height:56vh;object-fit:contain;border:1px solid var(--line);border-radius:10px;background:#fff;display:block}
+.gph .lk{display:block;padding:3px 0;border:0;background:none;color:var(--pitch);font:600 12.5px/1.3 inherit;font-family:inherit;cursor:pointer;text-decoration:underline;text-align:start}
 .prev{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;position:sticky;top:0}
 .prev canvas{width:100%;height:auto;display:block;border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.18);background:#fff}
 .prev .acts{margin-top:12px}
@@ -251,6 +254,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <label class="up" id="upP"><span id="upPt">Murabbiy rasmi<br><span class="hint">3×4 surat, bosing yoki tashlang</span></span><input type="file" accept="image/*" id="lPhoto"></label>
 <label class="up" id="upD"><span id="upDt">Pasport (rasm yoki skan)<br><span class="hint">Ma'lumotlar avtomatik o'qiladi, pasport saqlanmaydi</span></span><input type="file" accept="image/*" id="lPass"></label>
 </div>
+<div class="phb" id="phB" hidden><p class="note" id="phN" role="status"></p><button type="button" class="btn" id="phFix" hidden>Rasmni yaxshilash</button><button type="button" class="btn" id="phCmp" hidden>Solishtirish</button></div>
 <div class="ai"><button type="button" class="btn" id="readB" disabled>Pasportdan o'qish</button><span class="note" id="readN"></span></div>
 <div class="sec">Shaxsiy ma'lumotlar</div>
 <label class="w">F.I.Sh *<input id="lName" autocomplete="off"></label>
@@ -301,6 +305,10 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 </div>
 <div class="row"><span class="note" id="gSum"></span><div><button class="btn" data-close>Yopish</button><button class="btn" id="gRead" disabled>Arxivni o'qish</button><button class="btn dark" id="gGo" disabled>Litsenziyalarni tayyorlash</button></div></div>
 </div></div>
+<div class="ov" id="ovF" style="z-index:9"><div class="dlg wide">
+<div class="dh"><h2>Rasmni solishtirish</h2><button type="button" class="x" data-close aria-label="Yopish">×</button></div>
+<div class="db"><p class="note" id="fN" style="margin-top:0"></p><div class="cmp"><figure><figcaption>Asl rasm</figcaption><canvas id="fA"></canvas><button type="button" class="btn" id="fUseA">Asl rasmni ishlatish</button></figure><figure><figcaption>Yaxshilangan rasm</figcaption><canvas id="fB"></canvas><button type="button" class="btn dark" id="fUseB">Yaxshilanganini ishlatish</button></figure></div></div>
+</div></div>
 <div class="ov" id="ovD"><div class="dlg xl">
 <div class="dh"><h2>D litsenziya tayyorlash</h2><button type="button" class="x" data-close aria-label="Yopish">×</button></div>
 <div class="db">
@@ -332,7 +340,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 </div></div>
 <div class="toast" id="toast"></div>
 
-<script src="supabase.js"></script><script src="sb-shim.js"></script>
+<script src="photo.js"></script><script src="supabase.js"></script><script src="sb-shim.js"></script>
 <script>{
 const REG=["Toshkent shahri","Toshkent viloyati","Andijon","Buxoro","Farg'ona","Jizzax","Xorazm","Namangan","Navoiy","Qashqadaryo","Samarqand","Sirdaryo","Surxondaryo","Qoraqalpog'iston"];
 const CAT=["Pro","A","B","C","D"],AFC=CAT.filter(c=>c!=="D");
@@ -537,7 +545,7 @@ function printCanvas(cv,land){
   f.srcdoc=`<!doctype html><html><head><style>@page{size:A4 ${land?'landscape':'portrait'};margin:0}html,body{margin:0;padding:0}img{display:block;width:${land?'297mm':'210mm'};height:${land?'210mm':'297mm'};object-fit:contain}</style></head><body><img src="${url}"></body></html>`;
   f.onload=()=>{const w=f.contentWindow,im=w.document.querySelector('img');const go=()=>{w.focus();w.print();setTimeout(()=>f.remove(),60000)};im.complete?go():im.onload=go};
   document.body.appendChild(f)}
-const waitPhoto=async()=>{for(let i=0;i<50&&photoId&&!photoImg;i++)await new Promise(r=>setTimeout(r,100))};
+const waitPhoto=async()=>{if(phJob)await phJob;for(let i=0;i<50&&photoId&&!photoImg;i++)await new Promise(r=>setTimeout(r,100))};
 $('lPrint').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();printCanvas($('lc'),true)});
 $('dPrint').addEventListener('click',()=>{if(!tplDImg){toast('D blanka topilmadi');return}drawDPrev();printCanvas($('dc'),false)});
 $('pPrint').addEventListener('click',async()=>{const id=pId,r=rows.get(id)||{};$('ovP').classList.remove('open');
@@ -565,18 +573,37 @@ function setUp(lab,txt,url){const l=$(lab);const sp=l.querySelector('span');if(u
 const upPtxt=$('upPt').innerHTML,upDtxt=$('upDt').innerHTML;
 function openL(id){
   lEdit=id||null;const r=id?rows.get(id)||{}:{};
-  photoBlob=null;passBlob=null;photoId=r.photo||'';photoImg=null;$('lPhoto').value='';$('lPass').value='';
+  photoBlob=null;passBlob=null;photoId=r.photo||'';photoImg=null;phReset();$('lPhoto').value='';$('lPass').value='';
   setUp('upP',upPtxt,photoId?__blobUrl(photoId):'');setUp('upD',upDtxt,'');
   $('readB').disabled=true;$('readN').textContent='';$('lErr').hidden=true;
   $('lName').value=r.name||'';$('lBd').value=r.bd||'';$('lPin').value=r.pin||'';$('lPassNo').value=r.pass||'';$('lReg').value=r.region||'';$('lClub').value=r.club||'';
   $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||iso(today());$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;
   $('lLat').dataset.t=r.lat?'1':'';fillSet();
-  if(photoId){const im=new Image();im.onload=()=>{photoImg=im;draw()};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
+  if(photoId){const im=new Image();const ph=photoId;im.onload=()=>{if(photoId!==ph||photoImg)return;photoImg=im;draw();$('phB').hidden=false;$('phFix').hidden=false};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
   $('ovE').classList.remove('open');$('ovL').classList.add('open');draw();
 }
 $('licB').addEventListener('click',()=>openL());
 $('toLic').addEventListener('click',()=>{if((rows.get(editId)||{}).cat==='D'){$('ovE').classList.remove('open');openD(editId)}else openL(editId)});
-$('lPhoto').addEventListener('change',()=>{const f=$('lPhoto').files[0];if(!f)return;photoBlob=f;photoId='';const u=URL.createObjectURL(f);setUp('upP','',u);const im=new Image();im.onload=()=>{photoImg=im;draw()};im.src=u});
+// photo clean-up (photo.js): the original is always kept beside the improved one, and the user can switch back
+const POOR='Rasm juda past sifatli: yuzning yetishmagan detallarini tiklab bo\'lmaydi, yangi rasm so\'rang';
+async function fixPhoto(c){try{const q=await Rasm.improve(c);return{orig:c,res:q.canvas,level:q.level,notes:q.notes,use:q.level==='noface'?'orig':'res'}}
+  catch(e){console.error(e);return{orig:c,res:null,level:'fail',notes:['Rasmni avtomatik yaxshilab bo\'lmadi, asl rasm qo\'yildi'],use:'orig'}}}
+const phPick=p=>p.use==='res'&&p.res?p.res:p.orig;
+const phText=p=>(p.level==='poor'?'⚠ '+POOR+'. ':p.level==='noface'||p.level==='fail'?'⚠ ':'')+(p.use==='orig'&&p.res&&p.level!=='noface'?'Asl rasm ishlatilmoqda':p.notes.length?p.notes.join(', '):'Rasm sifati yaxshi, o\'zgartirish kerak bo\'lmadi')+'.';
+let phCur=null,phJob=null,phSeq=0;
+function phReset(){phSeq++;phCur=null;phJob=null;$('phB').hidden=true;$('phFix').hidden=true;$('phCmp').hidden=true;$('phN').textContent='';$('phN').classList.remove('warn')}
+async function phApply(){const seq=phSeq,c=phPick(phCur);photoImg=c;photoBlob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));if(seq!==phSeq)return;
+  setUp('upP','',URL.createObjectURL(photoBlob));$('phN').textContent=phText(phCur);$('phN').classList.toggle('warn',['poor','noface','fail'].includes(phCur.level));$('phCmp').hidden=!phCur.res||phCur.level==='noface';draw()}
+function phRun(get){phReset();const seq=phSeq;$('phB').hidden=false;$('phN').textContent='Rasm yaxshilanmoqda, orqa fon oqartirilmoqda...';
+  const job=(async()=>{let c;try{c=await get()}catch(e){if(seq===phSeq){$('phN').textContent='Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.';$('phN').classList.add('warn')}return}
+    const p=await fixPhoto(c);if(seq!==phSeq)return;phCur=p;await phApply()})();phJob=job;return job}
+$('lPhoto').addEventListener('change',()=>{const f=$('lPhoto').files[0];if(!f)return;photoBlob=f;photoId='';photoImg=null;setUp('upP','',URL.createObjectURL(f));phRun(async()=>{let c;try{c=await imgCanvas(f)}catch(e){photoBlob=null;setUp('upP',upPtxt,'');throw e}return c})});
+$('phFix').addEventListener('click',()=>{const im=photoImg;if(!im)return;phRun(async()=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return c})});
+let fDone=null;
+function phCompare(p,done){const put=(id,c)=>{const o=$(id);o.width=c.width;o.height=c.height;o.getContext('2d').drawImage(c,0,0)};put('fA',p.orig);put('fB',p.res);
+  $('fN').textContent=(p.level==='poor'?'⚠ '+POOR+'. ':'')+(p.notes.length?'Bajarildi: '+p.notes.join(', ')+'. ':'')+'Odamni tanib bo\'lishini va chetlari toza kesilganini tekshiring.';fDone=u=>{p.use=u;$('ovF').classList.remove('open');done()};$('ovF').classList.add('open')}
+$('fUseA').addEventListener('click',()=>fDone&&fDone('orig'));$('fUseB').addEventListener('click',()=>fDone&&fDone('res'));
+$('phCmp').addEventListener('click',()=>{if(phCur&&phCur.res)phCompare(phCur,phApply)});
 $('lPass').addEventListener('change',()=>{const f=$('lPass').files[0];if(!f)return;passBlob=f;setUp('upD','',URL.createObjectURL(f));$('readB').disabled=false;readPass()});
 $('lFrom').addEventListener('change',()=>{$('lTo').value=plus3($('lFrom').value);if(!lEdit&&!$('lRen').checked)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
 $('lCat').addEventListener('change',()=>{if($('lRen').checked){draw();return}if(!lEdit||!rows.get(lEdit)||rows.get(lEdit).cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
@@ -643,12 +670,13 @@ function check2(d){const miss=[!d.name&&'F.I.Sh',!d.region&&'viloyat',!d.cat&&'t
 const fname=d=>('litsenziya-'+(d.num||d.name||'murabbiy')).replace(/[^\w.-]+/g,'_');
 async function save2(name,data){let dl=null;try{dl=await claude.use('downloads')}catch(e){}if(!dl){toast('Yuklab olish bu yerda ishlamaydi');return false}try{await dl.save({filename:name,data});return true}catch(e){return false}}
 async function pdfBlob(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('pdf');const c=$('lc');const doc=new J({orientation:'landscape',unit:'mm',format:'a4'});doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,297,210);return doc.output('blob')}
-$('dlPng').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}draw();const b=await new Promise(ok=>$('lc').toBlob(ok,'image/png'));save2(fname(lData())+'.png',b)});
-$('dlPdf').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}draw();try{save2(fname(lData())+'.pdf',await pdfBlob())}catch(e){toast('PDF tayyorlab bo\'lmadi, PNG yuklab oling')}});
+$('dlPng').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();const b=await new Promise(ok=>$('lc').toBlob(ok,'image/png'));save2(fname(lData())+'.png',b)});
+$('dlPdf').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();try{save2(fname(lData())+'.pdf',await pdfBlob())}catch(e){toast('PDF tayyorlab bo\'lmadi, PNG yuklab oling')}});
 $('lf').addEventListener('submit',async e=>{
   e.preventDefault();if($('lRen').checked)$('lNum').value=normNum($('lNum').value);const d=lData();const err=check2(d)||($('lRen').checked&&!d.num?'Yangilashda eski litsenziya raqamini kiriting (masalan C-23/0005).':'');if(err){$('lErr').textContent=err;$('lErr').hidden=false;return}
   $('lErr').hidden=true;const b=$('lSave');b.disabled=true;
   try{
+    if(phJob)await phJob;
     if(d.org!==(settings.org??'')||d.place!==(settings.place??'Uzbekistan')||d.dx!==(settings.dx||0)||d.dy!==(settings.dy||0)){settings={...settings,org:d.org,place:d.place,dx:d.dx,dy:d.dy};if(sdoc)await sdoc.set(settings).catch(()=>{})}
     if(photoBlob){let as=null;try{as=await claude.use('assets')}catch(e){}if(as){const sm=await shrink(photoBlob,900);const r=await as.upload(sm);photoId=r.id}}
     if(!d.lat){throw{code:'lat'}}
@@ -720,7 +748,7 @@ async function gReadAll(){
         row.lat=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase().trim();
         row.bd=/^\d{4}-\d{2}-\d{2}$/.test(v.birth_date||'')?v.birth_date:'';row.pin=String(v.pinfl||'').replace(/\D/g,'');row.pass=String(v.doc_number||'').replace(/\s+/g,'').toUpperCase();
         if(v.birth_country)row.place=cap(v.birth_country);row.keepDoc=v.old_licence_no?normNum(v.old_licence_no):'';
-        const pi=+v.photo_index;if(pi>=0&&tr[pi])row.photo=v.photo_on_page===false||v.photo_on_page==='false'?wholePhoto(imgs[pi]):widePhoto(imgs[pi],tr[pi],v.photo_box);
+        const pi=+v.photo_index;if(pi>=0&&tr[pi]){prog(i,list.length,`${i+1} / ${list.length}: ${g.folder} rasmi yaxshilanmoqda...`);await gPhoto(row,v.photo_on_page===false||v.photo_on_page==='false'?wholePhoto(imgs[pi]):widePhoto(imgs[pi],tr[pi],v.photo_box))}
       }catch(e){row.warn.push(e&&e.code==='rate_limited'?'So\'rovlar ko\'p, keyinroq qayta o\'qing':'Pasport o\'qilmadi, qo\'lda kiriting')}
       row.keep=row.keepDoc||dbNum(row);check3(row);
     }
@@ -742,7 +770,9 @@ function widePhoto(orig,tc,b){const off=tc._off||[0,0];let l=0,t=0,r=1,bt=1;
 function cropBox(c,b){if(!Array.isArray(b)||b.length!==4)return c;let[l,t,r,bt]=b.map(Number);if(![l,t,r,bt].every(isFinite))return c;if(Math.max(l,t,r,bt)>1.5){l/=c.width;r/=c.width;t/=c.height;bt/=c.height}
   l=Math.max(0,l-.01);t=Math.max(0,t-.01);r=Math.min(1,r+.01);bt=Math.min(1,bt+.01);if((r-l)*(bt-t)<.04||r<=l||bt<=t)return c;
   const x=Math.round(l*c.width),y=Math.round(t*c.height),w=Math.round((r-l)*c.width),h=Math.round((bt-t)*c.height);const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,x,y,w,h,0,0,w,h);return o}
-function check3(r){r.flags=[];if(!r.photo)r.flags.push('Rasm topilmadi');else if(Math.min(r.photo.width,r.photo.height)<300)r.flags.push('Rasm kichik, xira chiqadi');
+async function gPhoto(r,c){r.ph=await fixPhoto(c);r.photo=phPick(r.ph)}
+function check3(r){r.flags=[];if(!r.photo)r.flags.push('Rasm topilmadi');else if(r.ph&&r.ph.level==='poor')r.flags.push(POOR);else if(r.ph&&(r.ph.level==='noface'||r.ph.level==='fail'))r.flags.push(r.ph.notes[0]);
+  if(r.ph)for(const t of r.ph.notes)if(/bir nechta odam/.test(t))r.flags.push(t);
   if(r.pin&&r.bd&&r.pin.length===14&&r.pin.slice(1,7)!==r.bd.slice(8,10)+r.bd.slice(5,7)+r.bd.slice(2,4))r.flags.push('JSHSHIR va tug\'ilgan sana mos emas');
   if(r.pin&&r.pin.length!==14)r.flags.push('JSHSHIR 14 raqam emas');if(!r.lat||!r.bd)r.flags.push('Ism yoki sana yo\'q');
   const ex=r.pin&&[...rows.values()].find(x=>x.pin===r.pin);if(ex)r.flags.push('Bazada bor: '+ex.name+' ('+ex.cat+', '+(ex.num||'')+'), '+(isRen()?'litsenziyasi yangilanadi':'yangi litsenziya unga qo\'shiladi'));
@@ -762,8 +792,9 @@ function renderG(){
 }
 function setThumb(i){const r=G[i],td=document.querySelector(`#gTb tr[data-i="${i}"] .gph`);td.innerHTML='';const lab=document.createElement('label');lab.title='Rasmni almashtirish';lab.style.cursor='pointer';
   if(r.photo){const im=new Image();im.src=r.photo.toDataURL('image/jpeg',.7);im.alt='';lab.appendChild(im)}else{const d=document.createElement('div');d.className='noph';lab.appendChild(d)}
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;r.photo=await imgCanvas(f);check3(r);setThumb(i);const w=document.querySelector(`#gTb tr[data-w="${i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')});
-  lab.appendChild(inp);const s=document.createElement('div');s.className='cl';s.textContent='almashtirish';lab.appendChild(s);td.appendChild(lab)}
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;const job=(async()=>{s.textContent='yaxshilanmoqda...';let c;try{c=await imgCanvas(f)}catch(e){toast('Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.');s.textContent='almashtirish';return}await gPhoto(r,c)})();r.job=job;await job;if(r.job!==job||G[i]!==r)return;r.job=null;check3(r);setThumb(i);const w=document.querySelector(`#gTb tr[data-w="${i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')});
+  lab.appendChild(inp);const s=document.createElement('div');s.className='cl';s.textContent='almashtirish';lab.appendChild(s);td.appendChild(lab);
+  if(r.ph&&r.ph.res&&r.ph.level!=='noface'){const b=document.createElement('button');b.type='button';b.className='lk';b.textContent=r.ph.use==='res'?'solishtirish':'asl rasm (solishtirish)';b.addEventListener('click',()=>phCompare(r.ph,()=>{r.photo=phPick(r.ph);setThumb(i)}));td.appendChild(b)}}
 $('gTb').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=G[+tr.dataset.i];
   if(e.target.classList.contains('gon')){r.on=e.target.checked;tr.classList.toggle('off',!r.on);renum();return}
   const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep'||k==='pin'){if(k==='pin'&&!r.keepDoc)r.keep=dbNum(r)||r.keep;renum()}check3(r);const w=document.querySelector(`#gTb tr[data-w="${tr.dataset.i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}});
@@ -774,7 +805,7 @@ $('gGo').addEventListener('click',async()=>{
   const miss=sel.find(r=>!r.lat||!r.bd);if(miss){gMsg(((miss.lat?'Tug\'ilgan sana kiritilmagan: ':'Lotincha ism kiritilmagan: ')+(miss.lat||miss.name||miss.folder)),miss);return}
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J){gMsg('PDF kutubxonasi yuklanmadi, sahifani yangilang.');return}
   gBusy=true;$('gGo').disabled=true;
-  try{await loadJs(LIBS.zip);const out=new JSZip();const all=new J({orientation:'landscape',unit:'mm',format:'a4'});
+  try{await Promise.all(sel.map(r=>r.job));await loadJs(LIBS.zip);const out=new JSZip();const all=new J({orientation:'landscape',unit:'mm',format:'a4'});
     const cat=$('gCat').value,from=$('gFrom').value,to=$('gTo').value||plus3(from),region=$('gReg').value,note=$('gNote').value.trim();
     let as=null;try{as=await claude.use('assets')}catch(e){}
     const cv=document.createElement('canvas');
