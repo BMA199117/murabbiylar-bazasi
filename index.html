@@ -479,6 +479,7 @@ function openE(id){
 }
 function rNumFill(){const r=rows.get(editId)||{},c=$('rCat').value;$('rNum').value=numFor(r,c)||(c==='D'?'':nextNum(c,$('rFrom').value))}
 $('rCat').addEventListener('change',rNumFill);
+$('iNum').addEventListener('input',()=>{if($('rCat').value===$('iCat').value)$('rNum').value=$('iNum').value});
 $('rFrom').addEventListener('change',()=>{if(!numFor(rows.get(editId),$('rCat').value))rNumFill()});
 function collect(){const old=editId?rows.get(editId)||{}:{},nm=$('iName').value.trim().replace(/\s+/g,' ');return{...old,lat:old.lat&&(nm===old.name||old.lat!==latOf(old.name))?old.lat:latOf(nm),name:nm,region:$('iReg').value,cat:$('iCat').value,from:$('iFrom').value,to:$('iTo').value||plus3($('iFrom').value),num:$('iNum').value.trim(),phone:$('iPh').value.trim(),club:$('iClub').value.trim(),note:$('iNote').value.trim(),bd:$('iBd').value,pin:$('iPin').value.replace(/\D/g,''),hist:Array.isArray(old.hist)?old.hist:[],updated:Date.now()}}
 function check(d){
@@ -600,13 +601,15 @@ function setUp(lab,txt,url){const l=$(lab);const sp=l.querySelector('span');if(u
 const upPtxt=$('upPt').innerHTML,upDtxt=$('upDt').innerHTML;
 function showDbPhoto(){if(!photoId)return;const im=new Image();const ph=photoId;im.onload=()=>{if(photoId!==ph||photoImg)return;photoImg=im;draw();$('phB').hidden=false;$('phFix').hidden=false};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
 // a coach typed in or read from the passport is linked to the record that is already in the database, so renewing never makes a second one
-let lAuto=false,lPrev=null;
+let lAuto=false,lPrev=null,lHand=false; // lHand: the number was typed by hand, so nothing may replace it
+$('lNum').addEventListener('input',()=>{lHand=!!$('lNum').value.trim()});
+const lKeepNum=()=>lHand&&numKey($('lNum').value)[0]===$('lCat').value[0];
 function lMatch(){if(lEdit&&!lAuto)return;const id=findEx(lData());if(id===lEdit)return;
   if(lAuto&&photoId&&!photoBlob){photoId='';photoImg=null;phReset();setUp('upP',upPtxt,'')}
   lEdit=id;lAuto=!!id;if(!id){$('readN').textContent='';draw();return}
   const r=rows.get(id);$('readN').textContent='Bu murabbiy bazada bor ('+r.name+(r.num?', '+r.num:'')+'): litsenziya uning kartochkasiga yoziladi.';
   if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||'';
-  if($('lRen').checked){const n=numFor(r,$('lCat').value);if(n)$('lNum').value=n}
+  if($('lRen').checked&&!lKeepNum()){const n=numFor(r,$('lCat').value);if(n)$('lNum').value=n}
   if(r.photo&&!photoBlob&&!photoId){photoId=r.photo;setUp('upP',upPtxt,__blobUrl(photoId));showDbPhoto()}draw()}
 ['lName','lLat','lBd','lPin','lNum'].forEach(i=>$(i).addEventListener('change',lMatch));
 function openL(id){
@@ -615,7 +618,7 @@ function openL(id){
   setUp('upP',upPtxt,photoId?__blobUrl(photoId):'');setUp('upD',upDtxt,'');
   $('readB').disabled=true;$('readN').textContent='';$('lErr').hidden=true;
   $('lName').value=r.name||'';$('lBd').value=r.bd||'';$('lPin').value=r.pin||'';$('lPassNo').value=r.pass||'';$('lReg').value=r.region||'';$('lClub').value=r.club||'';
-  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||(r.to?'':iso(today()));$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;lAuto=false;lPrev=null;
+  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||(r.to?'':iso(today()));$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;lAuto=false;lPrev=null;lHand=false;
   $('lLat').dataset.t=r.lat?'1':'';fillSet();if(r.place)$('lPlace').value=r.place;
   showDbPhoto();
   $('ovE').classList.remove('open');$('ovL').classList.add('open');draw();
@@ -643,11 +646,11 @@ function phCompare(p,done){const put=(id,c)=>{const o=$(id);o.width=c.width;o.he
 $('fUseA').addEventListener('click',()=>fDone&&fDone('orig'));$('fUseB').addEventListener('click',()=>fDone&&fDone('res'));
 $('phCmp').addEventListener('click',()=>{if(phCur&&phCur.res)phCompare(phCur,phApply)});
 $('lPass').addEventListener('change',()=>{const f=$('lPass').files[0];if(!f)return;passBlob=f;setUp('upD','',URL.createObjectURL(f));$('readB').disabled=false;readPass()});
-$('lFrom').addEventListener('change',()=>{$('lTo').value=plus3($('lFrom').value);if(!lEdit&&!$('lRen').checked)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
-$('lCat').addEventListener('change',()=>{const r=lEdit&&rows.get(lEdit);if($('lRen').checked){$('lNum').value=numFor(r,$('lCat').value);draw();return}if(!r||lAuto||r.cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);else $('lNum').value=r.num||$('lNum').value;draw()});
+$('lFrom').addEventListener('change',()=>{$('lTo').value=plus3($('lFrom').value);if(!lEdit&&!$('lRen').checked&&!lKeepNum())$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
+$('lCat').addEventListener('change',()=>{if(lKeepNum()){draw();return}lHand=false;const r=lEdit&&rows.get(lEdit);if($('lRen').checked){$('lNum').value=numFor(r,$('lCat').value);draw();return}if(!r||lAuto||r.cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);else $('lNum').value=r.num||$('lNum').value;draw()});
 $('lRen').addEventListener('change',()=>{const r=lEdit?rows.get(lEdit):null;
-  if($('lRen').checked){lPrev={lFrom:$('lFrom').value,lTo:$('lTo').value,lNum:$('lNum').value};$('lFrom').value=iso(today());$('lTo').value=plus3($('lFrom').value);$('lNum').value=numFor(r,$('lCat').value);if(!$('lNum').value)$('lNum').focus()}
-  else if(lPrev){for(const k in lPrev)$(k).value=lPrev[k];lPrev=null}draw()});
+  if($('lRen').checked){lPrev={lFrom:$('lFrom').value,lTo:$('lTo').value,lNum:$('lNum').value};$('lFrom').value=iso(today());$('lTo').value=plus3($('lFrom').value);if(!lKeepNum())$('lNum').value=numFor(r,$('lCat').value);if(!$('lNum').value)$('lNum').focus()}
+  else if(lPrev){for(const k in lPrev)if(k!=='lNum'||!lKeepNum())$(k).value=lPrev[k];lPrev=null}draw()});
 $('lf').addEventListener('input',()=>draw());
 function latOf(n){return(n||'').split(/\s+/).filter(Boolean).slice(0,2).join(' ').toUpperCase()}
 $('lName').addEventListener('input',()=>{if(!$('lLat').dataset.t)$('lLat').value=latOf($('lName').value)});$('lLat').addEventListener('input',()=>{$('lLat').dataset.t='1'});
