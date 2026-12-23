@@ -669,28 +669,42 @@ async function readPass(){
 $('readB').addEventListener('click',readPass);
 function lData(){return{name:$('lName').value.trim().replace(/\s+/g,' '),bd:$('lBd').value,pin:$('lPin').value.replace(/\D/g,''),pass:$('lPassNo').value.trim().toUpperCase(),region:$('lReg').value,club:$('lClub').value.trim(),cat:$('lCat').value,num:$('lNum').value.trim(),from:$('lFrom').value,to:$('lTo').value||plus3($('lFrom').value),org:$('lOrg').value.trim(),place:$('lPlace').value.trim(),lat:$('lLat').value.trim().toUpperCase(),dx:+$('lDx').value||0,dy:+$('lDy').value||0}}
 // --- licence drawing: data is written onto the organisation's own blank template ---
-// lay a portrait out like a document photo: small head with room above, shoulders on the bottom edge
-function framed(ph,W,H){W=Math.round(W);H=Math.round(H);const o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d');
-  const sw=ph.naturalWidth||ph.width,sh=ph.naturalHeight||ph.height;const t=document.createElement('canvas');const k=Math.min(1,400/Math.max(sw,sh));t.width=Math.max(1,sw*k|0);t.height=Math.max(1,sh*k|0);const tx=t.getContext('2d');tx.drawImage(ph,0,0,t.width,t.height);
-  let d;try{d=tx.getImageData(0,0,t.width,t.height).data}catch(e){d=null}
-  const TW=t.width,TH=t.height,wh=i=>d[i]>228&&d[i+1]>228&&d[i+2]>228;
-  let white=false,l=0,r=TW-1,tp=0,b=TH-1;
-  if(d){let n=0,m=0;for(let y=0;y<TH;y++)for(const X of[0,1,TW-2,TW-1]){m++;if(wh((y*TW+X)*4))n++}for(let X=0;X<TW;X++){m++;if(wh(X*4))n++}white=n/m>.55;
-    if(white){const rowHas=y=>{let c=0;for(let X=0;X<TW;X++)if(!wh((y*TW+X)*4))c++;return c>TW*.02},colHas=X=>{let c=0;for(let y=0;y<TH;y++)if(!wh((y*TW+X)*4))c++;return c>TH*.02};
-      while(tp<b&&!rowHas(tp))tp++;while(l<r&&!colHas(l))l++;while(r>l&&!colHas(r))r--;b=TH-1}}
-  if(!white){const s=Math.max(W/sw,H/sh);x.drawImage(ph,(W-sw*s)/2,0,sw*s,sh*s);return o}
-  let cr=0,cg=0,cb=0,cn=0;for(let y=0;y<TH;y++)for(const X of[0,1,TW-2,TW-1]){const i=(y*TW+X)*4;if(wh(i)){cr+=d[i];cg+=d[i+1];cb+=d[i+2];cn++}}
-  x.fillStyle='#fff';x.fillRect(0,0,W,H);
-  const bx=l/k,by=tp/k,bw=(r-l+1)/k,bh=(b-tp+1)/k,nar=bw/bh<.75;
-  const s=Math.min(W*.96/bw,H*(nar?.9:.82)/bh);const dw=bw*s,dh=bh*s,ox=(W-dw)/2;
-  x.drawImage(ph,bx,by,bw,bh,ox,H-dh,dw,dh);
+// Every licence photo gets the same 3:4 frame: same head width, same gap above the hair, shoulders on the bottom line.
+// The head is found from the person's outline against the plain background. ph is any image or canvas; returns a W x H canvas.
+const HEAD_W=.53,HEAD_TOP=.09,HEAD_TOP_MAX=.15;
+function headBox(d,w,h){
+  const m=Math.max(2,Math.floor(w/40)),bg=[0,1,2].map(c=>{const v=[];for(let y=m;y<3*m;y++)for(let i=0;i<2*m;i++)for(const x of[m+i,w-3*m+i])v.push(d[(y*w+x)*4+c]);return v.sort((a,b)=>a-b)[v.length>>1]});
+  const fg=(x,y)=>{const i=(y*w+x)*4;return Math.max(Math.abs(d[i]-bg[0]),Math.abs(d[i+1]-bg[1]),Math.abs(d[i+2]-bg[2]))>38};
+  // longest stretch of the person in each row; small holes (glare, light skin) are bridged
+  const rows=[];for(let y=0;y<h;y++){let best=[0,0],start=-1,last=0,gap=0;
+    for(let x=0;x<=w;x++){if(x<w&&fg(x,y)){if(start<0)start=x;last=x;gap=0}
+      else if(start>=0){gap++;if(gap>w*.05||x===w){if(last+1-start>best[1]-best[0])best=[start,last+1];start=-1}}}
+    rows.push(best)}
+  const wid=rows.map(r=>r[1]-r[0]),top=wid.findIndex((v,y)=>wid.slice(y,y+4).every(u=>u>w*.06));if(top<0)return null;
+  // the head widens to the ears, narrows to the neck, then widens to the shoulders
+  let peak=top;for(let y=top;y<h;y++){if(wid[y]>wid[peak])peak=y;else if(wid[y]<wid[peak]*.86)break}
+  const head=rows.slice(top+((peak-top)>>1),peak+1).sort((a,b)=>(a[1]-a[0])-(b[1]-b[0])),[l,r]=head[Math.floor(head.length*.8)]||head[0];
+  let bottom=h;while(bottom>top+1&&wid[bottom-1]<w*.2)bottom--;
+  return{l,r,top,bottom,bg}}
+function framed(ph,W,H){W=Math.round(W);H=Math.round(H);const o=document.createElement('canvas');o.width=W;o.height=H;const x=o.getContext('2d');x.imageSmoothingQuality='high';x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  const sw=ph.naturalWidth||ph.width,sh=ph.naturalHeight||ph.height,k=Math.min(1,400/Math.max(sw,sh)),t=document.createElement('canvas');t.width=Math.max(1,Math.round(sw*k));t.height=Math.max(1,Math.round(sh*k));
+  const tx=t.getContext('2d');tx.imageSmoothingQuality='high';tx.fillStyle='#fff';tx.fillRect(0,0,t.width,t.height);tx.drawImage(ph,0,0,t.width,t.height);
+  let b=null;try{b=headBox(tx.getImageData(0,0,t.width,t.height).data,t.width,t.height)}catch(e){}
+  if(!b){const s=Math.max(W/sw,H/sh);x.drawImage(ph,(W-sw*s)/2,0,sw*s,sh*s);return o}
+  const l=b.l/k,r=b.r/k,top=b.top/k,tall=(b.bottom-b.top)/k;
+  let s=W*HEAD_W/(r-l),gap=b.top>1?HEAD_TOP:0;const most=gap&&HEAD_TOP_MAX; // hair already cut off by the photo's edge: keep it on the frame's edge
+  s=Math.max(s,Math.min(W/sw,s*1.2));                                     // reach both sides when a small enlargement is enough
+  if(H*(1-gap)/tall>s){gap=Math.min(most,1-s*tall/H);s=Math.max(s,H*(1-gap)/tall)} // tightly cropped photo: lower the head a little, then enlarge to the bottom line
+  s=Math.max(s,Math.min(W/sw,s*1.08));
+  let dx=W/2-(l+r)/2*s;if(sw*s>=W)dx=Math.min(0,Math.max(W-sw*s,dx));
+  x.fillStyle=`rgb(${b.bg})`;x.fillRect(0,0,W,H);x.drawImage(ph,dx,H*gap-top*s,sw*s,sh*s);
   return o}
 function drawCard(cv,d,ph){
   const W=tplImg?tplImg.naturalWidth:2000,H=tplImg?tplImg.naturalHeight:1416;if(cv.width!==W)cv.width=W;if(cv.height!==H)cv.height=H;
   const x=cv.getContext('2d'),k=W/2000;x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,W,H);
   if(tplImg)x.drawImage(tplImg,0,0,W,H);else{x.fillStyle='#f4f5f8';x.fillRect(0,0,W,H);x.strokeStyle='#c8ccd8';x.lineWidth=4;x.setLineDash([18,12]);x.strokeRect(20,20,W-40,H-40);x.setLineDash([]);x.fillStyle='#8a90a6';x.font='600 46px Arial, sans-serif';x.textAlign='center';x.fillText('Bo\'sh litsenziya blankasini yuklang',W/2,300);x.textAlign='left'}
   x.scale(k,k);x.translate(d.dx||0,d.dy||0);
-  const P={x:83,y:693,w:532,h:587};
+  const P={x:116,y:588,w:465,h:620}; // bottom edge = 1208, the "Valid until" baseline
   if(ph){x.drawImage(framed(ph,P.w,P.h),P.x,P.y,P.w,P.h)}
   else{x.fillStyle='#e9ebf1';x.fillRect(P.x,P.y,P.w,P.h);x.fillStyle='#9aa0b4';x.font='600 34px Arial, sans-serif';x.textAlign='center';x.fillText('Rasm',P.x+P.w/2,P.y+P.h/2);x.textAlign='left'}
   const N='#0c1160',fit=(t,max,size,font)=>{let s=size;do{x.font=font.replace('S',s);s-=1}while(x.measureText(t).width>max&&s>12)};
