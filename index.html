@@ -164,6 +164,7 @@ h3{font-size:20px;margin:4px 0 6px}
 code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere;font-size:13px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:11px 18px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:10;box-shadow:var(--sh)}
 .toast.on{opacity:1}
+.ro :is(#addB,#impB,#grpB,#dB,#licB,#lSave,#dGo){display:none}
 @media(prefers-reduced-motion:reduce){.toast,.stat{transition:none}.stat:hover{transform:none}}
 @media(max-width:900px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.bar .btn .tx{display:none}th{position:static}}
 @media(max-width:700px){.f,.rg{grid-template-columns:minmax(0,1fr)}.bar .acts{width:100%}.bar .acts .pri{flex:1;justify-content:center}}
@@ -222,7 +223,7 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <label class="w">Izoh<textarea id="iNote"></textarea></label>
 <div class="w hist" id="histBox" hidden><h3>Litsenziyalar tarixi</h3><ol id="histL"></ol>
 <div class="renew"><b>Litsenziya yangilandi yoki yuqori toifa olindi</b><div class="rg">
-<label>Toifa<select id="rCat"></select></label><label>Olingan sana<input type="date" id="rFrom"></label><label>Yangi raqam<input id="rNum" autocomplete="off"></label></div>
+<label>Toifa<select id="rCat"></select></label><label>Olingan sana<input type="date" id="rFrom"></label><label><span>Raqam <span class="hint">· yangilashda o'zgarmaydi</span></span><input id="rNum" autocomplete="off"></label></div>
 <button type="button" class="btn dark" id="renewB">Yangilandi: +3 yil</button> <span class="hint">Eski litsenziya tarixga o'tadi.</span></div></div>
 </div>
 <p class="note warn" id="fErr" hidden style="margin-top:12px"></p></div>
@@ -351,7 +352,7 @@ let TH=90;try{TH=+localStorage.getItem('mb_th')||90}catch(e){}
 $('th').value=String(TH);
 {const n=new Date();document.getElementById('today').textContent='Bugun: '+String(n.getDate()).padStart(2,'0')+'.'+String(n.getMonth()+1).padStart(2,'0')+'.'+n.getFullYear()}
 const opt=(a)=>a.map(v=>`<option>${esc(v)}</option>`).join('');
-$('fc').innerHTML+=opt(CAT);$('fr').innerHTML+=opt(REG);$('iReg').innerHTML='<option value="">Tanlang</option>'+opt(REG);$('iCat').innerHTML='<option value="">Tanlang</option>'+opt(CAT);$('rCat').innerHTML=opt(CAT);
+$('fc').innerHTML+=opt(CAT);$('fr').innerHTML+=opt(REG)+'<option value="-">Viloyati kiritilmagan</option>';$('iReg').innerHTML='<option value="">Tanlang</option>'+opt(REG);$('iCat').innerHTML='<option value="">Tanlang</option>'+opt(CAT);$('rCat').innerHTML=opt(CAT);
 const pad=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const ld=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],m[2]-1,+m[3]):null};
@@ -361,6 +362,25 @@ const today=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth()
 const RK={D:0,C:1,B:2,A:3,Pro:4};
 // coaches progress C->B->A->Pro: status follows the highest licence held (latest one if tied)
 const topLic=r=>{let t={cat:r.cat,to:r.to};for(const h of(Array.isArray(r.hist)?r.hist:[])){const a=RK[h.cat]??-1,b=RK[t.cat]??-1;if(a>b||(a===b&&(h.to||'')>(t.to||'')))t=h}return t};
+// Archive records keep the English spelling (Nurullaev Ikhtiyor) while passports give the Uzbek one (NURULLAYEV IXTIYOR): compare names by sound
+const foldC=new Map();
+function fold(t){t=String(t||'');let v=foldC.get(t);if(v===undefined){v=toLat(t).toLowerCase().replace(/['’‘ʻʼ`´]/g,'').replace(/[^a-z0-9]+/g,' ').replace(/kh|x/g,'h').replace(/q/g,'k').replace(/dj|zh/g,'j').replace(/ts/g,'s').replace(/w/g,'v').replace(/y/g,'i').replace(/([a-z])\1+/g,'$1').replace(/i(?=[aeou])/g,'').replace(/o/g,'u').replace(/([a-z])\1+/g,'$1').trim();foldC.set(t,v)}return v}
+function lev(a,b){let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q}return p[b.length]}
+const near=(a,b)=>!!a&&!!b&&(a===b||lev(a,b)<=(Math.min(a.length,b.length)>7?2:Math.min(a.length,b.length)>3?1:0));
+// twins (Hasan / Husan) share surname and birth date, so the given name may differ by a letter only when the licence number agrees too
+function sameName(x,y,loose){const a=fold(x.lat||latOf(x.name)).split(' '),b=fold(y.lat||latOf(y.name)).split(' '),g=loose?near:(p,q)=>!!p&&p===q;return near(a[0],b[0])&&g(a[1],b[1])||g(a[0],b[1])&&g(a[1],b[0])}
+// the coach's existing record: same JSHSHIR, else same name with the same birth date or the same licence number
+function findEx(d){const pin=/^\d{14}$/.test(d.pin||'')?d.pin:'';let best=null,bs=0;const nk=numKey(d.keep||d.num);
+  for(const[id,r]of rows){if(pin&&r.pin===pin)return id;if(pin&&/^\d{14}$/.test(r.pin||''))continue;
+    const byBd=d.bd&&r.bd===d.bd,byNum=nk&&licsOf(r).some(l=>numKey(l.num)===nk);if(!byBd&&!byNum||!sameName(d,r,byNum))continue;
+    const s=(byBd?4:0)+(byNum?2:0)+(r.cat===d.cat?1:0);if(s>bs){bs=s;best=id}}
+  return best}
+const licsOf=r=>[{cat:r.cat,num:r.num,from:r.from,to:r.to},...(Array.isArray(r.hist)?r.hist:[])];
+// renewal keeps the number the coach already has in that category
+const numFor=(r,cat)=>{if(!r)return'';if(r.cat===cat&&r.num)return r.num;const h=(Array.isArray(r.hist)?r.hist:[]).filter(x=>x.cat===cat&&x.num).pop();return h?h.num:''};
+// history after the record gets licence d; archive licences often have no start date, so the end date is compared then
+function histFor(old,d){const h=Array.isArray(old.hist)?[...old.hist]:[];if(old.cat&&(old.from||old.to||old.num)&&(old.cat!==d.cat||(old.from?old.from!==d.from:(old.to||'')!==(d.to||''))))h.push({cat:old.cat,from:old.from||'',to:old.to||'',num:old.num||''});return h}
+const range=l=>(l.from?human(l.from):'?')+' — '+(l.to?human(l.to):'?');
 const left=r=>{const d=ld(topLic(r).to);return d?Math.round((d-today())/864e5):null};
 const stat=r=>{const n=left(r);return n===null?'n':n<0?'x':n<=TH?'s':'o'};
 const ini=n=>(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
@@ -371,7 +391,7 @@ function pillTxt(n){if(n===null)return['p-n','sana yo\'q'];if(n<0)return['p-x',M
 
 // same coach saved twice (same name + birth year, or same JSHSHIR): only the highest category is listed
 function supSet(){const g=new Map();for(const[id,r]of rows){const y=(r.bd||'').slice(0,4),n=(r.lat||latOf(r.name||'')||'').toUpperCase().replace(/\s+/g,' ').trim();
-  for(const k of[r.pin&&r.pin.length===14?'p'+r.pin:'',y&&n?'n'+n+'|'+y:''])if(k)(g.get(k)||g.set(k,[]).get(k)).push([id,RK[r.cat]??-1])}
+  for(const k of[r.pin&&r.pin.length===14?'p'+r.pin:'',y&&n?'n'+n+'|'+y:'',r.bd&&n?'f'+fold(n)+'|'+r.bd:''])if(k)(g.get(k)||g.set(k,[]).get(k)).push([id,RK[r.cat]??-1])}
   const S=new Set();for(const l of g.values()){if(l.length<2)continue;const m=Math.max(...l.map(x=>x[1]));for(const[id,k]of l)if(k<m)S.add(id)}return S}
 function render(){
   const SUP=supSet(),all=[...rows.entries()].filter(([id])=>$('fs').value==='dup'||!SUP.has(id));
@@ -384,9 +404,9 @@ function render(){
   $('cats').innerHTML=CAT.map(k=>`<span><em style="background:${CC[k]}"></em>${k} toifa<b>${cc[k]}</b>${tot?` <span>(${Math.round(cc[k]/tot*100)}%)</span>`:''}</span>`).join('')+(c.n?`<span>Sanasi kiritilmagan<b>${c.n}</b></span>`:'');
   $('distN').textContent=all.length?`Jami ${all.length} ta litsenziya`:'';
   document.querySelectorAll('.stat').forEach(b=>b.classList.toggle('on',b.dataset.s===st&&st!==''));
-  const q=$('q').value.trim().toLowerCase(),fc=$('fc').value,fr=$('fr').value,fs=$('fs').value,so=$('so').value;
+  const q=$('q').value.trim().toLowerCase(),qf=fold(q).split(' ').filter(Boolean),fc=$('fc').value,fr=$('fr').value,fs=$('fs').value,so=$('so').value;
   const D=fs==='dup'?dupSet(all):null;
-  let list=all.filter(([id,r])=>(!fc||r.cat===fc)&&(!fr||r.region===fr)&&(!fs||(D?D.has(id):stat(r)===fs))&&(!q||[r.name,r.club,r.phone,r.num,r.note,r.pin].join(' ').toLowerCase().includes(q)));
+  let list=all.filter(([id,r])=>(!fc||r.cat===fc)&&(!fr||(fr==='-'?!REG.includes(r.region):r.region===fr))&&(!fs||(D?D.has(id):stat(r)===fs))&&(!q||[r.name,r.lat,r.club,r.phone,r.note,r.pin,r.pass,...licsOf(r).map(l=>l.num)].join(' ').toLowerCase().includes(q)||(qf.length>0&&/^[^\d]+$/.test(q)&&qf.every(w=>(' '+fold(r.name)+' '+fold(r.lat)).includes(' '+w)))));
   const cmp={to:(a,b)=>(a.to||'9999')<(b.to||'9999')?-1:(a.to||'9999')>(b.to||'9999')?1:0,name:(a,b)=>(a.name||'').localeCompare(b.name||'','uz'),region:(a,b)=>(a.region||'').localeCompare(b.region||'','uz')||(a.name||'').localeCompare(b.name||'','uz'),cat:(a,b)=>CAT.indexOf(a.cat)-CAT.indexOf(b.cat)||(a.name||'').localeCompare(b.name||'','uz')}[so];
   list.sort((a,b)=>D?dupKey(a[1]).localeCompare(dupKey(b[1]))||(a[1].updated||0)-(b[1].updated||0):cmp(a[1],b[1]));
   const shown=list.slice(0,limit);
@@ -404,8 +424,8 @@ function render(){
 // data: coaches are kept in 64 bucket documents so 5000+ records load fast
 const SEL=new Set();let CUR=[];
 function updBulk(){const b=$('bulk');b.hidden=!SEL.size;$('bulkN').textContent=SEL.size+' ta tanlandi';const d=$('bulkDel');d.dataset.arm='';d.textContent='Tanlanganlarni o\'chirish';d.hidden=ro}
-const dupKey=r=>r.pin&&/^\d{14}$/.test(r.pin)?'p'+r.pin:'n'+(r.lat||r.name||'').toLowerCase().replace(/\s+/g,' ').trim()+'|'+(r.bd||'');
-function dupSet(all){const m=new Map();for(const[id,r]of all){const ks=new Set([dupKey(r),'n'+(r.lat||r.name||'').toLowerCase().replace(/\s+/g,' ').trim()+'|'+(r.bd||''),r.pass?'s'+r.pass:''].filter(Boolean));for(const k of ks)(m.get(k)||m.set(k,[]).get(k)).push(id)}
+const dupKey=r=>'n'+fold(r.lat||latOf(r.name))+'|'+(r.bd||'');
+function dupSet(all){const m=new Map();for(const[id,r]of all){const ks=new Set([dupKey(r),/^\d{14}$/.test(r.pin||'')?'p'+r.pin:'',r.pass?'s'+r.pass:''].filter(Boolean));for(const k of ks)(m.get(k)||m.set(k,[]).get(k)).push(id)}
   const s=new Set();for(const v of m.values())if(v.length>1)v.forEach(x=>s.add(x));return s}
 const NB=64;let buckets=new Map(),fresh=false;const q8={};
 const bOf=id=>{let h=0;for(const ch of id)h=(h*31+ch.charCodeAt(0))>>>0;return 'b'+pad(h%NB)};
@@ -414,6 +434,7 @@ function rebuild(){rows=new Map();for(const it of buckets.values())for(const k i
   let db=null;
   try{db=window.claude&&typeof claude.use==='function'?await claude.use('db'):null}catch(e){db=null}
   if(!db){fresh=true;note('Saqlash hozir ishlamayapti: kiritilgan ma\'lumotlar faqat shu oynada qoladi.',1);render();return}
+  ro=window.__role==='viewer';document.body.classList.toggle('ro',ro);
   coll=db.collection('coachBuckets');
   const t=setTimeout(()=>note('Ma\'lumotlar hali yuklanmadi. Internet aloqasini tekshiring.',1),10000);
   coll.onSnapshot(s=>{buckets=new Map(s.docs.map(d=>[d.id,{...((d.data()||{}).items||{})}]));rebuild();if(!s.metadata.fromCache){fresh=true;clearTimeout(t);note(ro?'Sizda faqat ko\'rish huquqi bor.':'Barcha o\'zgarishlar avtomatik saqlanadi.')}render()},e=>{clearTimeout(t);note('Ma\'lumotlarni o\'qib bo\'lmadi ('+e.code+').',1);render()});
@@ -430,7 +451,9 @@ async function setB(bid,items){
     if(e&&(e.code==='resource_exhausted'||e.code==='unavailable')){await new Promise(r=>setTimeout(r,2000));return wr()}
     if(e&&e.code==='invalid_argument'){ro=true;note('Sizda faqat ko\'rish huquqi bor: o\'zgarishlar saqlanmadi.',1)}
     throw e}};
-  const p=(q8[bid]||Promise.resolve()).catch(()=>{}).then(run);q8[bid]=p;return p;
+  const p=(q8[bid]||Promise.resolve()).catch(()=>{}).then(run);q8[bid]=p;
+  // a failed save must not stay on screen as if it were stored
+  try{await p}catch(e){const cur={...(buckets.get(bid)||{})};for(const k in chg)if(cur[k]===chg[k]){if(k in prev)cur[k]=prev[k];else delete cur[k]}for(const k of rm)if(!(k in cur))cur[k]=prev[k];buckets.set(bid,cur);rebuild();render();throw e}
 }
 async function put(id,data){const b=bOf(id);return setB(b,{...(buckets.get(b)||{}),[id]:data})}
 async function del(id){const b=bOf(id);const it={...(buckets.get(b)||{})};delete it[id];return setB(b,it)}
@@ -447,16 +470,19 @@ const newId=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,7
 
 // edit dialog
 function openE(id){
-  editId=id||null;const r=id?rows.get(id):{};toTouched=!!id;
+  editId=id||null;const r=id?rows.get(id):{};toTouched=!!r.to&&r.to!==plus3(r.from);
   $('fT').textContent=id?'Murabbiyni tahrirlash':'Murabbiy qo\'shish';
   $('iName').value=r.name||'';$('iReg').value=r.region||'';$('iCat').value=r.cat||'';$('iFrom').value=r.from||'';$('iTo').value=r.to||'';$('iNum').value=r.num||'';$('iPh').value=r.phone||'';$('iClub').value=r.club||'';$('iNote').value=r.note||'';$('iBd').value=r.bd||'';$('iPin').value=r.pin||'';
-  $('histBox').hidden=!id;if(id){showHist(r);$('rCat').value=r.cat||'C';$('rFrom').value=iso(today());$('rNum').value=''}
+  $('histBox').hidden=!id;if(id){showHist(r);$('rCat').value=r.cat||'C';$('rFrom').value=iso(today());rNumFill()}
   $('delB').hidden=!id;$('toLic').hidden=!id;$('delB').textContent='O\'chirish';$('delB').dataset.arm='';$('fErr').hidden=true;
   $('ovE').classList.add('open');setTimeout(()=>$('iName').focus(),30);
 }
-function collect(){const old=editId?rows.get(editId)||{}:{};return{name:$('iName').value.trim().replace(/\s+/g,' '),region:$('iReg').value,cat:$('iCat').value,from:$('iFrom').value,to:$('iTo').value||plus3($('iFrom').value),num:$('iNum').value.trim(),phone:$('iPh').value.trim(),club:$('iClub').value.trim(),note:$('iNote').value.trim(),bd:$('iBd').value,pin:$('iPin').value.replace(/\D/g,''),hist:Array.isArray(old.hist)?old.hist:[],updated:Date.now()}}
+function rNumFill(){const r=rows.get(editId)||{},c=$('rCat').value;$('rNum').value=numFor(r,c)||(c==='D'?'':nextNum(c,$('rFrom').value))}
+$('rCat').addEventListener('change',rNumFill);
+$('rFrom').addEventListener('change',()=>{if(!numFor(rows.get(editId),$('rCat').value))rNumFill()});
+function collect(){const old=editId?rows.get(editId)||{}:{},nm=$('iName').value.trim().replace(/\s+/g,' ');return{...old,lat:old.lat&&(nm===old.name||old.lat!==latOf(old.name))?old.lat:latOf(nm),name:nm,region:$('iReg').value,cat:$('iCat').value,from:$('iFrom').value,to:$('iTo').value||plus3($('iFrom').value),num:$('iNum').value.trim(),phone:$('iPh').value.trim(),club:$('iClub').value.trim(),note:$('iNote').value.trim(),bd:$('iBd').value,pin:$('iPin').value.replace(/\D/g,''),hist:Array.isArray(old.hist)?old.hist:[],updated:Date.now()}}
 function check(d){
-  const miss=[!d.name&&'F.I.Sh',!d.region&&'viloyat',!d.cat&&'toifa',!d.from&&'olingan sana'].filter(Boolean);
+  const miss=[!d.name&&'F.I.Sh',!d.region&&!editId&&'viloyat',!d.cat&&'toifa',!d.from&&!d.to&&'olingan sana'].filter(Boolean); // most archive records have no region or start date
   if(miss.length)return'To\'ldiring: '+miss.join(', ')+'.';
   if(d.pin&&d.pin.length!==14)return'JSHSHIR 14 ta raqamdan iborat bo\'lishi kerak.';
   if(d.pin){for(const[k,r]of rows)if(k!==editId&&r.pin===d.pin)return'Bu JSHSHIR bilan murabbiy bazada bor: '+r.name+'.'}
@@ -464,15 +490,16 @@ function check(d){
 }
 function showHist(r){
   const h=[...(Array.isArray(r.hist)?r.hist:[])].reverse();
-  const li=(x,cur)=>`<li${cur?' class="cur"':''}><span class="cat c${esc(x.cat)}">${esc(x.cat)}</span><span>${human(x.from)||'?'} – ${human(x.to)||'?'}</span>${x.num?`<span class="t">${esc(x.num)}</span>`:''}${cur?'<span class="t">hozirgi</span>':''}</li>`;
+  const li=(x,cur)=>`<li${cur?' class="cur"':''}><span class="cat c${esc(x.cat)}">${esc(x.cat)}</span><span>${range(x)}</span>${x.num?`<span class="t">${esc(x.num)}</span>`:''}${cur?'<span class="t">hozirgi</span>':''}</li>`;
   $('histL').innerHTML=li(r,true)+h.map(x=>li(x,false)).join('')+(h.length?'':'<li class="t">Oldingi litsenziyalar kiritilmagan.</li>');
 }
 $('renewB').addEventListener('click',async()=>{
   if(!editId)return;const d=collect();const f=$('rFrom').value;
   if(!f){$('fErr').textContent='Yangi litsenziya olingan sanani kiriting.';$('fErr').hidden=false;return}
   const err=check(d);if(err){$('fErr').textContent=err;$('fErr').hidden=false;return}
-  d.hist=[...d.hist,{cat:d.cat,from:d.from,to:d.to,num:d.num}];
-  d.cat=$('rCat').value;d.from=f;d.to=plus3(f);d.num=$('rNum').value.trim();
+  const nw={cat:$('rCat').value,from:f,to:plus3(f),num:$('rNum').value.trim()};
+  if(!nw.num){$('fErr').textContent='Litsenziya raqamini kiriting (yangilashda eski raqam qoladi).';$('fErr').hidden=false;return}
+  d.hist=histFor(d,nw);Object.assign(d,nw);
   try{await put(editId,d);$('ovE').classList.remove('open');toast('Yangilandi: '+d.cat+' toifa, '+human(d.to)+' gacha')}catch(e){$('fErr').textContent=e&&e.code==='loading'?'Baza hali yuklanmoqda, bir oz kuting.':'Saqlab bo\'lmadi.';$('fErr').hidden=false}
 });
 // report
@@ -488,9 +515,9 @@ function renderRep(all){
 }
 $('repB').addEventListener('click',()=>{$('rep').hidden=!$('rep').hidden;render();if(!$('rep').hidden)$('rep').scrollIntoView({behavior:'smooth',block:'start'})});
 $('repX').addEventListener('click',()=>{$('rep').hidden=true});
-$('repB2').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;const r=tr.dataset.r;$('fr').value=REG.includes(r)?r:'';limit=200;render();$('tbl').scrollIntoView({behavior:'smooth',block:'start'})});
+$('repB2').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;const r=tr.dataset.r;$('fr').value=REG.includes(r)?r:'-';limit=200;render();$('tbl').scrollIntoView({behavior:'smooth',block:'start'})});
 $('repDl').addEventListener('click',async()=>{
-  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const m=repData([...rows.entries()]);
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';const S=supSet(),m=repData([...rows.entries()].filter(([id])=>!S.has(id)));
   const lines=[['Viloyat','Pro','A','B','C','D','Jami',"Muddati o'tgan",'Yaqinda tugaydi ('+TH+' kun)'].map(q).join(';'),...[...m].map(([k,o])=>[k,o.Pro,o.A,o.B,o.C,o.D,o.all,o.x,o.s].map(q).join(';'))];
   saveCsv('hisobot-viloyatlar-'+iso(today())+'.csv','\uFEFF'+lines.join('\r\n'));
 });
@@ -514,7 +541,7 @@ $('delB').addEventListener('click',async()=>{
 });
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>b.closest('.ov').classList.remove('open')));
 document.querySelectorAll('.ov').forEach(o=>o.addEventListener('mousedown',e=>{if(e.target===o)o.classList.remove('open')}));
-document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.ov.open').forEach(o=>o.classList.remove('open'))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){const o=$('ovF').classList.contains('open')?$('ovF'):[...document.querySelectorAll('.ov.open')].pop();if(o)o.classList.remove('open')}});
 $('addB').addEventListener('click',()=>openE());
 $('tb').addEventListener('click',e=>{const tr=e.target.closest('tr');if(!tr)return;
   if(e.target.closest('.ck')){const id=tr.dataset.id;const c=tr.querySelector('.rck');if(e.target!==c)c.checked=!c.checked;c.checked?SEL.add(id):SEL.delete(id);tr.classList.toggle('sel',c.checked);$('ckAll').checked=CUR.length>0&&CUR.every(k=>SEL.has(k));updBulk();return}
@@ -526,7 +553,7 @@ $('bulkDel').addEventListener('click',async()=>{
   const ids=[...SEL];b.disabled=true;
   try{await delMany(ids);SEL.clear();toast(ids.length+' ta yozuv o\'chirildi')}catch(e){toast(e&&e.code==='loading'?'Baza hali yuklanmoqda, bir oz kuting.':'O\'chirib bo\'lmadi')}
   b.disabled=false;render()});
-$('tb').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr');if(tr)openP(tr.dataset.id)}});
+$('tb').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('input')){const tr=e.target.closest('tr');if(tr)openP(tr.dataset.id)}});
 let pId=null;
 function openP(id){const r=rows.get(id);if(!r)return;pId=id;
   $('pPh').innerHTML=esc(ini(r.name));if(r.photo){const im=new Image();im.onload=()=>{if(pId!==id)return;const c=framed(im,600,800);c.setAttribute('aria-label',r.name||'');c.style.cssText='width:100%;height:100%;display:block';$('pPh').innerHTML='';$('pPh').appendChild(c)};im.crossOrigin='anonymous';im.src=__blobUrl(r.photo)}
@@ -536,7 +563,7 @@ function openP(id){const r=rows.get(id);if(!r)return;pId=id;
   $('pDl').innerHTML=f.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
   const L=[{cat:r.cat,num:r.num,from:r.from,to:r.to,now:1},...[...(r.hist||[])].reverse()];
   $('pLic').innerHTML=L.map(l=>{const n=(()=>{const d=ld(l.to);return d?Math.round((d-today())/864e5):null})();const tr=RK[topLic(r).cat]??-1,lo=(RK[l.cat]??-1)<tr;const[c,t]=l.now&&!lo?pillTxt(left(r)):(lo?['p-n','yuqori toifa olingan']:n!==null&&n<0?['p-n','tugagan']:['p-n','almashtirilgan']);
-    return`<div class="lc${l.now?' now':''}"><span class="cat c${esc(l.cat)}">${esc(l.cat)}</span><div><div class="ln">${l.cat==='D'?'UFA':'AFC'} ${esc(l.cat)} litsenziya${l.num?' · '+esc(l.num):''}</div><div class="ld">${human(l.from)} — ${human(l.to)}${l.now?' · joriy':''}</div></div><span class="pill ${c}">${esc(t)}</span></div>`}).join('');
+    return`<div class="lc${l.now?' now':''}"><span class="cat c${esc(l.cat)}">${esc(l.cat)}</span><div><div class="ln">${l.cat==='D'?'UFA':'AFC'} ${esc(l.cat)} litsenziya${l.num?' · '+esc(l.num):''}</div><div class="ld">${range(l)}${l.now?' · joriy':''}</div></div><span class="pill ${c}">${esc(t)}</span></div>`}).join('');
   $('pLicB').hidden=ro;$('pEdit').hidden=ro;
   $('ovP').classList.add('open')}
 $('pEdit').addEventListener('click',()=>{$('ovP').classList.remove('open');openE(pId)});
@@ -568,18 +595,29 @@ let settings={},sdoc=null,lEdit=null,photoBlob=null,photoId='',passBlob=null,pho
 function fillSet(){$('lOrg').value=settings.org??'';$('lPlace').value=settings.place??'Uzbekistan';$('lDx').value=settings.dx||0;$('lDy').value=settings.dy||0;loadTpl()}
 let tplImg=null,tplId='';function loadTpl(){const id=settings.tpl||'';if(id===tplId&&tplImg)return draw();tplId=id;tplImg=null;if(!id){draw();return}const im=new Image();im.onload=()=>{if(tplId===id){tplImg=im;draw()}};im.onerror=()=>draw();im.crossOrigin='anonymous';im.src=__blobUrl(id)}
 $('lReg').innerHTML='<option value="">Tanlang</option>'+opt(REG);$('lCat').innerHTML=opt(AFC);
-function nextNum(cat,from){const y=(from||iso(today())).slice(2,4);let n=0;const re=new RegExp('^'+cat+'-'+y+'/(\\d+)$','i');for(const r of rows.values()){const m=re.exec(r.num||'');if(m)n=Math.max(n,+m[1]);for(const h of(Array.isArray(r.hist)?r.hist:[])){const k=re.exec(h.num||'');if(k)n=Math.max(n,+k[1])}}return cat+'-'+y+'/'+String(n+1).padStart(4,'0')}
+function nextNum(cat,from){const y=(from||iso(today())).slice(2,4);let n=0;const pre=cat==='Pro'?'P':cat,re=new RegExp('^'+(cat==='Pro'?'P(?:RO)?':cat)+'-'+y+'/(\\d+)$','i');for(const r of rows.values()){const m=re.exec(r.num||'');if(m)n=Math.max(n,+m[1]);for(const h of(Array.isArray(r.hist)?r.hist:[])){const k=re.exec(h.num||'');if(k)n=Math.max(n,+k[1])}}return pre+'-'+y+'/'+String(n+1).padStart(4,'0')}
 function setUp(lab,txt,url){const l=$(lab);const sp=l.querySelector('span');if(url){sp.innerHTML='';const im=new Image();im.src=url;im.alt='';sp.appendChild(im)}else sp.innerHTML=txt}
 const upPtxt=$('upPt').innerHTML,upDtxt=$('upDt').innerHTML;
+function showDbPhoto(){if(!photoId)return;const im=new Image();const ph=photoId;im.onload=()=>{if(photoId!==ph||photoImg)return;photoImg=im;draw();$('phB').hidden=false;$('phFix').hidden=false};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
+// a coach typed in or read from the passport is linked to the record that is already in the database, so renewing never makes a second one
+let lAuto=false,lPrev=null;
+function lMatch(){if(lEdit&&!lAuto)return;const id=findEx(lData());if(id===lEdit)return;
+  if(lAuto&&photoId&&!photoBlob){photoId='';photoImg=null;phReset();setUp('upP',upPtxt,'')}
+  lEdit=id;lAuto=!!id;if(!id){$('readN').textContent='';draw();return}
+  const r=rows.get(id);$('readN').textContent='Bu murabbiy bazada bor ('+r.name+(r.num?', '+r.num:'')+'): litsenziya uning kartochkasiga yoziladi.';
+  if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||'';
+  if($('lRen').checked){const n=numFor(r,$('lCat').value);if(n)$('lNum').value=n}
+  if(r.photo&&!photoBlob&&!photoId){photoId=r.photo;setUp('upP',upPtxt,__blobUrl(photoId));showDbPhoto()}draw()}
+['lName','lLat','lBd','lPin','lNum'].forEach(i=>$(i).addEventListener('change',lMatch));
 function openL(id){
   lEdit=id||null;const r=id?rows.get(id)||{}:{};
   photoBlob=null;passBlob=null;photoId=r.photo||'';photoImg=null;phReset();$('lPhoto').value='';$('lPass').value='';
   setUp('upP',upPtxt,photoId?__blobUrl(photoId):'');setUp('upD',upDtxt,'');
   $('readB').disabled=true;$('readN').textContent='';$('lErr').hidden=true;
   $('lName').value=r.name||'';$('lBd').value=r.bd||'';$('lPin').value=r.pin||'';$('lPassNo').value=r.pass||'';$('lReg').value=r.region||'';$('lClub').value=r.club||'';
-  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||iso(today());$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;
-  $('lLat').dataset.t=r.lat?'1':'';fillSet();
-  if(photoId){const im=new Image();const ph=photoId;im.onload=()=>{if(photoId!==ph||photoImg)return;photoImg=im;draw();$('phB').hidden=false;$('phFix').hidden=false};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
+  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||(r.to?'':iso(today()));$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;lAuto=false;lPrev=null;
+  $('lLat').dataset.t=r.lat?'1':'';fillSet();if(r.place)$('lPlace').value=r.place;
+  showDbPhoto();
   $('ovE').classList.remove('open');$('ovL').classList.add('open');draw();
 }
 $('licB').addEventListener('click',()=>openL());
@@ -606,8 +644,10 @@ $('fUseA').addEventListener('click',()=>fDone&&fDone('orig'));$('fUseB').addEven
 $('phCmp').addEventListener('click',()=>{if(phCur&&phCur.res)phCompare(phCur,phApply)});
 $('lPass').addEventListener('change',()=>{const f=$('lPass').files[0];if(!f)return;passBlob=f;setUp('upD','',URL.createObjectURL(f));$('readB').disabled=false;readPass()});
 $('lFrom').addEventListener('change',()=>{$('lTo').value=plus3($('lFrom').value);if(!lEdit&&!$('lRen').checked)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
-$('lCat').addEventListener('change',()=>{if($('lRen').checked){draw();return}if(!lEdit||!rows.get(lEdit)||rows.get(lEdit).cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
-$('lRen').addEventListener('change',()=>{const r=lEdit?rows.get(lEdit)||{}:{};if($('lRen').checked){$('lNum').value=r.num||'';if(!r.num)$('lNum').focus()}else $('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);draw()});
+$('lCat').addEventListener('change',()=>{const r=lEdit&&rows.get(lEdit);if($('lRen').checked){$('lNum').value=numFor(r,$('lCat').value);draw();return}if(!r||lAuto||r.cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);else $('lNum').value=r.num||$('lNum').value;draw()});
+$('lRen').addEventListener('change',()=>{const r=lEdit?rows.get(lEdit):null;
+  if($('lRen').checked){lPrev={lFrom:$('lFrom').value,lTo:$('lTo').value,lNum:$('lNum').value};$('lFrom').value=iso(today());$('lTo').value=plus3($('lFrom').value);$('lNum').value=numFor(r,$('lCat').value);if(!$('lNum').value)$('lNum').focus()}
+  else if(lPrev){for(const k in lPrev)$(k).value=lPrev[k];lPrev=null}draw()});
 $('lf').addEventListener('input',()=>draw());
 function latOf(n){return(n||'').split(/\s+/).filter(Boolean).slice(0,2).join(' ').toUpperCase()}
 $('lName').addEventListener('input',()=>{if(!$('lLat').dataset.t)$('lLat').value=latOf($('lName').value)});$('lLat').addEventListener('input',()=>{$('lLat').dataset.t='1'});
@@ -621,8 +661,7 @@ async function readPass(){
     const v=await sample.json('This is a photo of an identity document (Uzbek passport or ID card). Read it and answer ONLY with JSON: {"surname":"","given_name":"","patronymic":"","birth_date":"YYYY-MM-DD","pinfl":"14 digits (JSHSHIR / Personal No.)","doc_number":"series and number, e.g. AA1234567"}. Write names in Uzbek Latin script with the usual Uzbek spelling (o\', g\', sh, ch). Use "" for anything you cannot read.',{images:[img]});
     const nm=[v.surname,v.given_name,v.patronymic].filter(Boolean).map(w=>String(w).trim()).map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ');
     if(nm)$('lName').value=nm;$('lLat').value=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase();if(/^\d{4}-\d{2}-\d{2}$/.test(v.birth_date||''))$('lBd').value=v.birth_date;const pin=String(v.pinfl||'').replace(/\D/g,'');if(pin.length===14)$('lPin').value=pin;if(v.doc_number)$('lPassNo').value=String(v.doc_number).replace(/\s+/g,'').toUpperCase();
-    $('readN').textContent='O\'qildi. Ma\'lumotlarni tekshirib chiqing.';draw();
-    const dupe=pin.length===14&&[...rows.entries()].find(([k,r])=>r.pin===pin);
+    $('readN').textContent='O\'qildi. Ma\'lumotlarni tekshirib chiqing.';draw();lMatch();
     if(dupe&&!lEdit){lEdit=dupe[0];const r=dupe[1];$('readN').textContent='Bu murabbiy bazada bor ('+r.name+'): yangi litsenziya uning kartochkasiga qo\'shiladi.';if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||''}
   }catch(e){$('readN').textContent=e&&e.code==='rate_limited'?'Juda ko\'p so\'rov, birozdan keyin qayta urinib ko\'ring.':'Pasportni o\'qib bo\'lmadi, ma\'lumotlarni qo\'lda kiriting.'}
   $('readB').disabled=false;
@@ -666,23 +705,22 @@ function drawCard(cv,d,ph){
 }
 function draw(){drawCard($('lc'),lData(),photoImg)}
 try{document.fonts.load('800 40px Inter').then(()=>draw())}catch(e){}
-function check2(d){const miss=[!d.name&&'F.I.Sh',!d.region&&'viloyat',!d.cat&&'toifa',!d.from&&'berilgan sana'].filter(Boolean);if(miss.length)return'To\'ldiring: '+miss.join(', ')+'.';if(d.pin&&d.pin.length!==14)return'JSHSHIR 14 ta raqamdan iborat bo\'lishi kerak.';if(d.pin){for(const[k,r]of rows)if(k!==lEdit&&r.pin===d.pin)return'Bu JSHSHIR bilan murabbiy bazada bor: '+r.name+'.'}return''}
+function check2(d){const miss=[!d.name&&'F.I.Sh',!d.region&&!lEdit&&'viloyat',!d.cat&&'toifa',!d.from&&(!d.to||$('lRen').checked)&&'berilgan sana'].filter(Boolean);if(miss.length)return'To\'ldiring: '+miss.join(', ')+'.';if(d.pin&&d.pin.length!==14)return'JSHSHIR 14 ta raqamdan iborat bo\'lishi kerak.';if(d.pin){for(const[k,r]of rows)if(k!==lEdit&&r.pin===d.pin)return'Bu JSHSHIR bilan murabbiy bazada bor: '+r.name+'.'}return''}
 const fname=d=>('litsenziya-'+(d.num||d.name||'murabbiy')).replace(/[^\w.-]+/g,'_');
 async function save2(name,data){let dl=null;try{dl=await claude.use('downloads')}catch(e){}if(!dl){toast('Yuklab olish bu yerda ishlamaydi');return false}try{await dl.save({filename:name,data});return true}catch(e){return false}}
 async function pdfBlob(){const J=window.jspdf&&window.jspdf.jsPDF;if(!J)throw new Error('pdf');const c=$('lc');const doc=new J({orientation:'landscape',unit:'mm',format:'a4'});doc.addImage(c.toDataURL('image/jpeg',.95),'JPEG',0,0,297,210);return doc.output('blob')}
 $('dlPng').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();const b=await new Promise(ok=>$('lc').toBlob(ok,'image/png'));save2(fname(lData())+'.png',b)});
 $('dlPdf').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();try{save2(fname(lData())+'.pdf',await pdfBlob())}catch(e){toast('PDF tayyorlab bo\'lmadi, PNG yuklab oling')}});
 $('lf').addEventListener('submit',async e=>{
-  e.preventDefault();if($('lRen').checked)$('lNum').value=normNum($('lNum').value);const d=lData();const err=check2(d)||($('lRen').checked&&!d.num?'Yangilashda eski litsenziya raqamini kiriting (masalan C-23/0005).':'');if(err){$('lErr').textContent=err;$('lErr').hidden=false;return}
+  e.preventDefault();if($('lRen').checked)$('lNum').value=normNum($('lNum').value);lMatch();const d=lData();const err=check2(d)||($('lRen').checked&&!d.num?'Yangilashda eski litsenziya raqamini kiriting (masalan C-23/0005).':'');if(err){$('lErr').textContent=err;$('lErr').hidden=false;return}
   $('lErr').hidden=true;const b=$('lSave');b.disabled=true;
   try{
     if(phJob)await phJob;
-    if(d.org!==(settings.org??'')||d.place!==(settings.place??'Uzbekistan')||d.dx!==(settings.dx||0)||d.dy!==(settings.dy||0)){settings={...settings,org:d.org,place:d.place,dx:d.dx,dy:d.dy};if(sdoc)await sdoc.set(settings).catch(()=>{})}
+    if(d.org!==(settings.org??'')||d.dx!==(settings.dx||0)||d.dy!==(settings.dy||0)){settings={...settings,org:d.org,dx:d.dx,dy:d.dy};if(sdoc)await sdoc.set(settings).catch(()=>{})}
     if(photoBlob){let as=null;try{as=await claude.use('assets')}catch(e){}if(as){const sm=await shrink(photoBlob,900);const r=await as.upload(sm);photoId=r.id}}
     if(!d.lat){throw{code:'lat'}}
-    const old=lEdit?rows.get(lEdit)||{}:{};let hist=Array.isArray(old.hist)?[...old.hist]:[];
-    if(lEdit&&old.from&&(old.from!==d.from||old.cat!==d.cat))hist.push({cat:old.cat,from:old.from,to:old.to,num:old.num});
-    const rec={...old,name:d.name,bd:d.bd,pin:d.pin,pass:d.pass,lat:d.lat,region:d.region,club:d.club,cat:d.cat,num:d.num,from:d.from,to:d.to,photo:photoId||old.photo||'',hist,phone:old.phone||'',note:old.note||'',updated:Date.now()};
+    const old=lEdit?rows.get(lEdit)||{}:{},hist=histFor(old,d);
+    const rec={...old,name:d.name,bd:d.bd,pin:d.pin,pass:d.pass,lat:d.lat,place:d.place,region:d.region,club:d.club,cat:d.cat,num:d.num,from:d.from,to:d.to,photo:photoId||old.photo||'',hist,phone:old.phone||'',note:old.note||'',updated:Date.now()};
     await put(lEdit||newId(),rec);
     if(tplImg){draw();try{await save2(fname(d)+'.pdf',await pdfBlob())}catch(e){}}
     $('ovL').classList.remove('open');toast('Saqlandi: '+d.name+', '+d.cat+' toifa');
@@ -697,9 +735,12 @@ $('gCat').innerHTML=opt(AFC);$('gReg').innerHTML='<option value="">—</option>'
 function gNums(){const c=$('gCat').value;$('gNum').value=nextNum(c,$('gFrom').value);renum()}
 $('grpB').addEventListener('click',()=>{if(!G.length){$('gFrom').value=iso(today());$('gTo').value=plus3($('gFrom').value);$('gCat').value='C';gNums()}$('ovG').classList.add('open')});
 $('gFrom').addEventListener('change',()=>{$('gTo').value=plus3($('gFrom').value);gNums()});
-$('gCat').addEventListener('change',gNums);
+$('gCat').addEventListener('change',()=>{gNums();gSync()});
+// numbers from the database follow the chosen category, unless read from the old licence or typed by hand
+function gSync(){G.forEach(r=>{if(!r.keepDoc&&!r.keepHand)r.keep=dbNum(r);check3(r)});if(G.length)renderG()}
+const gWarn=i=>{const r=G[i],w=document.querySelector(`#gTb tr[data-w="${i}"] td`);if(w)w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')};
 const isRen=()=>$('gMode').value==='ren';
-$('gMode').addEventListener('change',()=>{const r=isRen();$('gNumL').hidden=r;$('gRenP').hidden=!r;$('gH').textContent=r?'Guruh bo\'yicha litsenziya yangilash (obnavleniya)':'Guruh bo\'yicha litsenziya tayyorlash';$('gGo').textContent=r?'Yangilangan litsenziyalarni tayyorlash':'Litsenziyalarni tayyorlash';G.forEach(check3);if(G.length)renderG()});$('gNum').addEventListener('input',renum);
+$('gMode').addEventListener('change',()=>{const r=isRen();$('gNumL').hidden=r;$('gRenP').hidden=!r;$('gH').textContent=r?'Guruh bo\'yicha litsenziya yangilash (obnavleniya)':'Guruh bo\'yicha litsenziya tayyorlash';$('gGo').textContent=r?'Yangilangan litsenziyalarni tayyorlash':'Litsenziyalarni tayyorlash';gSync()});$('gNum').addEventListener('input',renum);
 $('gZip').addEventListener('change',()=>{gZipFile=$('gZip').files[0]||null;$('gRead').disabled=!gZipFile;if(gZipFile)gReadAll()});
 $('gRead').addEventListener('click',gReadAll);
 const prog=(i,n,t)=>{$('gBarW').hidden=false;$('gBar').style.width=(n?i/n*100:0)+'%';$('gN').textContent=t};
@@ -739,8 +780,8 @@ async function gReadAll(){
     for(let i=0;i<list.length;i++){const g=list[i];prog(i,list.length,`${i+1} / ${list.length}: ${g.folder} o'qilmoqda...`);
       const row={folder:g.folder,on:true,warn:[],photo:null,name:'',lat:'',bd:'',pin:'',pass:'',place:'Uzbekistan',keep:'',keepDoc:''};G.push(row);
       const imgs=[];for(const f of g.files){try{const ext=f.name.split('.').pop().toLowerCase();if(ext==='pdf'){const buf=await f.async('uint8array');if(!buf.length){row.warn.push('Bo\'sh fayl: '+f.name.split('/').pop());continue}(await pdfPages(buf,3)).forEach(c=>imgs.push(c))}else imgs.push(await imgCanvas(await f.async('blob')))}catch(e){row.warn.push('O\'qib bo\'lmadi: '+f.name.split('/').pop())}}
-      if(!imgs.length){row.warn.push('Fayl yo\'q');row.on=false;continue}
-      if(!sample){row.warn.push('Avtomatik o\'qish ishlamadi, qo\'lda kiriting');continue}
+      if(!imgs.length){row.warn.push('Fayl yo\'q');row.on=false;row.flags=[];continue}
+      if(!sample){row.warn.push('Avtomatik o\'qish ishlamadi, qo\'lda kiriting');check3(row);continue}
       try{const blobs=[],tr=imgs.slice(0,6).map(c=>trim(c));for(const c of tr)blobs.push(await toBlob(c));
         const v=await sample.json(`You get ${blobs.length} images (numbered from 0) from one person's folder: a portrait photo for a document and pages of an Uzbek passport or ID card (front/back). Answer ONLY with JSON: {"photo_index": number of the image that is a standalone portrait photo (head and shoulders, not a document page; -1 if none), "photo_on_page": true if the portrait is printed inside a larger page or scan (e.g. a sheet with other content), false if that image itself is just the photo, "photo_box": [left, top, right, bottom] edges of that whole portrait photo inside its image as fractions from 0 to 1 (the full rectangular photo including its background and shoulders, not only the face; [0,0,1,1] if the photo fills the image), "surname":"", "given_name":"", "patronymic":"", "birth_date":"YYYY-MM-DD", "pinfl":"14-digit JSHSHIR / Personal number", "doc_number":"e.g. AD1234567", "birth_country":"country of the place of birth in English, e.g. Uzbekistan", "old_licence_no":"if one of the images is a previous football coaching licence, diploma or certificate (AFC/UFA C, B, A or Pro), the licence number printed on it exactly, e.g. C-23/0230; otherwise \"\""}. Use the Uzbek Latin spelling printed on the Uzbek page of the document (e.g. JO'RAYEV, XAYITBAYEV), not the English transliteration. Read the MRZ to double-check digits. Use "" when unreadable.`,{images:blobs});
         const cap=w=>String(w||'').trim().toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase());
@@ -770,15 +811,18 @@ function widePhoto(orig,tc,b){const off=tc._off||[0,0];let l=0,t=0,r=1,bt=1;
 function cropBox(c,b){if(!Array.isArray(b)||b.length!==4)return c;let[l,t,r,bt]=b.map(Number);if(![l,t,r,bt].every(isFinite))return c;if(Math.max(l,t,r,bt)>1.5){l/=c.width;r/=c.width;t/=c.height;bt/=c.height}
   l=Math.max(0,l-.01);t=Math.max(0,t-.01);r=Math.min(1,r+.01);bt=Math.min(1,bt+.01);if((r-l)*(bt-t)<.04||r<=l||bt<=t)return c;
   const x=Math.round(l*c.width),y=Math.round(t*c.height),w=Math.round((r-l)*c.width),h=Math.round((bt-t)*c.height);const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,x,y,w,h,0,0,w,h);return o}
+const dbImg=id=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.crossOrigin='anonymous';im.src=__blobUrl(id)});
 async function gPhoto(r,c){r.ph=await fixPhoto(c);r.photo=phPick(r.ph)}
-function check3(r){r.flags=[];if(!r.photo)r.flags.push('Rasm topilmadi');else if(r.ph&&r.ph.level==='poor')r.flags.push(POOR);else if(r.ph&&(r.ph.level==='noface'||r.ph.level==='fail'))r.flags.push(r.ph.notes[0]);
+function check3(r){r.flags=[];const exId=findEx({...r,num:'',cat:$('gCat').value}),ex=exId&&rows.get(exId);if(!r.photo)r.flags.push(ex&&ex.photo?'Papkada rasm yo\'q, bazadagi rasmi qo\'yiladi':'Rasm topilmadi');else if(r.ph&&r.ph.level==='poor')r.flags.push(POOR);else if(r.ph&&(r.ph.level==='noface'||r.ph.level==='fail'))r.flags.push(r.ph.notes[0]);
   if(r.ph)for(const t of r.ph.notes)if(/bir nechta odam/.test(t))r.flags.push(t);
   if(r.pin&&r.bd&&r.pin.length===14&&r.pin.slice(1,7)!==r.bd.slice(8,10)+r.bd.slice(5,7)+r.bd.slice(2,4))r.flags.push('JSHSHIR va tug\'ilgan sana mos emas');
   if(r.pin&&r.pin.length!==14)r.flags.push('JSHSHIR 14 raqam emas');if(!r.lat||!r.bd)r.flags.push('Ism yoki sana yo\'q');
-  const ex=r.pin&&[...rows.values()].find(x=>x.pin===r.pin);if(ex)r.flags.push('Bazada bor: '+ex.name+' ('+ex.cat+', '+(ex.num||'')+'), '+(isRen()?'litsenziyasi yangilanadi':'yangi litsenziya unga qo\'shiladi'));
-  if(isRen()){const n=normNum(r.keep);if(!n)r.flags.push('Eski litsenziya raqami topilmadi, "Raqam" ustuniga qo\'lda kiriting');else{const db=dbNum(r);if(r.keepDoc&&db&&normNum(db)!==normNum(r.keepDoc))r.flags.push('Eski litsenziyada '+r.keepDoc+', bazada '+db+' turibdi, to\'g\'risini tanlang');const o=[...rows.values()].find(x=>x!==ex&&normNum(x.num)===n);if(o)r.flags.push('Bu raqam bazada boshqa murabbiyda: '+o.name)}}}
-function normNum(s){s=String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/[\\_|]/g,'/').replace(/[–—]/g,'-');const m=/^(PRO|[ABC])[-.\/]?(\d{2})[-.\/](\d{1,5})$/.exec(s);return m?(m[1]==='PRO'?'Pro':m[1])+'-'+m[2]+'/'+m[3].padStart(4,'0'):s}
-function dbNum(r){const ex=r.pin&&[...rows.values()].find(x=>x.pin===r.pin);if(!ex)return'';const c=$('gCat').value;if(ex.cat===c&&ex.num)return ex.num;const h=(Array.isArray(ex.hist)?ex.hist:[]).filter(x=>x.cat===c&&x.num).pop();return h?h.num:''}
+  if(ex)r.flags.push('Bazada bor: '+ex.name+' ('+ex.cat+', '+(ex.num||'')+'), '+(isRen()?'litsenziyasi yangilanadi':'yangi litsenziya unga qo\'shiladi'));
+  if(isRen()){const n=normNum(r.keep);if(!n)r.flags.push('Eski litsenziya raqami topilmadi, "Raqam" ustuniga qo\'lda kiriting');else{const db=dbNum(r);if(!ex&&r.lat)r.flags.push('Bazada topilmadi: yangi kartochka ochiladi');if(r.keepDoc&&db&&numKey(db)!==numKey(r.keepDoc))r.flags.push('Eski litsenziyada '+r.keepDoc+', bazada '+db+' turibdi, to\'g\'risini tanlang');const o=[...rows.values()].find(x=>x!==ex&&numKey(x.num)===numKey(n));if(o)r.flags.push('Bu raqam bazada boshqa murabbiyda: '+o.name)}}}
+// tidy up separators only: the digits stay exactly as printed on the old licence
+function normNum(s){s=String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/[\\_|]/g,'/').replace(/[–—]/g,'-');const m=/^(PRO|P|[ABCD])[-.\/]?(\d{2})[-.\/](\d{1,5})$/.exec(s);return m?m[1]+'-'+m[2]+'/'+m[3]:s}
+const numKey=s=>{const m=/^(PRO|P|[ABCD])-(\d{2})\/(\d+)$/.exec(normNum(s));return m?m[1][0]+m[2]+'/'+(+m[3]):normNum(s)};
+function dbNum(r){const id=findEx({...r,num:'',cat:$('gCat').value});return numFor(id&&rows.get(id),$('gCat').value)}
 function numAt(k){const m=/^(.*?)(\d+)$/.exec($('gNum').value.trim());if(!m)return'';return m[1]+String(+m[2]+k).padStart(m[2].length,'0')}
 function renum(){let k=0;if(isRen()){G.forEach(r=>{r.num=r.on?normNum(r.keep):''});sumG();return}G.forEach((r,i)=>{r.num=r.on?numAt(k++):'';const c=document.querySelector(`#gTb tr[data-i="${i}"] .gnum`);if(c)c.textContent=r.num});sumG()}
 function sumG(){const n=G.filter(r=>r.on).length;if(isRen()){const ns=G.filter(r=>r.on).map(r=>r.num),miss=ns.filter(x=>!x).length,dup=ns.filter((x,i)=>x&&ns.indexOf(x)!==i).length;$('gSum').textContent=G.length?`${n} ta litsenziya yangilanadi, raqamlar o'zgarmaydi`+(miss?`. ${miss} tasida raqam yo'q`:'')+(dup?`. ${dup} ta raqam takrorlangan`:''):'';return}$('gSum').textContent=G.length?`${n} ta litsenziya tayyorlanadi`+(n?`: ${G.find(r=>r.on).num} – ${[...G].reverse().find(r=>r.on).num}`:''):''}
@@ -792,17 +836,19 @@ function renderG(){
 }
 function setThumb(i){const r=G[i],td=document.querySelector(`#gTb tr[data-i="${i}"] .gph`);td.innerHTML='';const lab=document.createElement('label');lab.title='Rasmni almashtirish';lab.style.cursor='pointer';
   if(r.photo){const im=new Image();im.src=r.photo.toDataURL('image/jpeg',.7);im.alt='';lab.appendChild(im)}else{const d=document.createElement('div');d.className='noph';lab.appendChild(d)}
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;const job=(async()=>{s.textContent='yaxshilanmoqda...';let c;try{c=await imgCanvas(f)}catch(e){toast('Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.');s.textContent='almashtirish';return}await gPhoto(r,c)})();r.job=job;await job;if(r.job!==job||G[i]!==r)return;r.job=null;check3(r);setThumb(i);const w=document.querySelector(`#gTb tr[data-w="${i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')});
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;const job=(async()=>{s.textContent='yaxshilanmoqda...';let c;try{c=await imgCanvas(f)}catch(e){toast('Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.');s.textContent='almashtirish';return}await gPhoto(r,c)})();r.job=job;await job;if(r.job!==job||G[i]!==r)return;r.job=null;check3(r);setThumb(i);gWarn(i)});
   lab.appendChild(inp);const s=document.createElement('div');s.className='cl';s.textContent='almashtirish';lab.appendChild(s);td.appendChild(lab);
   if(r.ph&&r.ph.res&&r.ph.level!=='noface'){const b=document.createElement('button');b.type='button';b.className='lk';b.textContent=r.ph.use==='res'?'solishtirish':'asl rasm (solishtirish)';b.addEventListener('click',()=>phCompare(r.ph,()=>{r.photo=phPick(r.ph);setThumb(i)}));td.appendChild(b)}}
 $('gTb').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=G[+tr.dataset.i];
   if(e.target.classList.contains('gon')){r.on=e.target.checked;tr.classList.toggle('off',!r.on);renum();return}
-  const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep'||k==='pin'){if(k==='pin'&&!r.keepDoc)r.keep=dbNum(r)||r.keep;renum()}check3(r);const w=document.querySelector(`#gTb tr[data-w="${tr.dataset.i}"] td`);w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')}});
+  const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep')r.keepHand=!!r.keep;else if(!r.keepDoc&&!r.keepHand){r.keep=dbNum(r);const q=tr.querySelector('[data-k=keep]');if(q)q.value=r.keep}renum();check3(r);gWarn(+tr.dataset.i)}});
 $('gGo').addEventListener('click',async()=>{
   // problems are shown next to the button (toast) and the row is scrolled into view, so the user always sees why nothing happens
   const gMsg=(t,r)=>{$('gN').textContent=t;toast(t);if(r){const i=G.indexOf(r),tr=document.querySelector(`#gTb tr[data-i="${i}"]`);if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.style.outline='3px solid #e0a100';setTimeout(()=>tr.style.outline='',4000)}}};
   renum();const sel=G.filter(r=>r.on);if(gBusy)return;if(!sel.length){gMsg('Birorta qator tanlanmagan.');return}const ren=isRen();if(ren){const m=sel.find(r=>!r.num);if(m){gMsg('Eski litsenziya raqami kiritilmagan: '+(m.lat||m.folder),m);return}}if(!tplImg){gMsg('Avval blankani yuklang.');return}
   const miss=sel.find(r=>!r.lat||!r.bd);if(miss){gMsg(((miss.lat?'Tug\'ilgan sana kiritilmagan: ':'Lotincha ism kiritilmagan: ')+(miss.lat||miss.name||miss.folder)),miss);return}
+  const old3=r=>{const id=findEx({...r,cat:$('gCat').value});return id?rows.get(id):null};
+  const np=sel.filter(r=>!r.photo&&!(old3(r)||{}).photo);if(np.length&&$('gGo').dataset.ok!==String(np.length)){$('gGo').dataset.ok=String(np.length);gMsg('Rasmi yo\'q: '+np.map(r=>r.lat).join(', ')+'. Rasmni tanlang yoki rasmsiz davom etish uchun tugmani yana bosing.',np[0]);return}$('gGo').dataset.ok='';
   const J=window.jspdf&&window.jspdf.jsPDF;if(!J){gMsg('PDF kutubxonasi yuklanmadi, sahifani yangilang.');return}
   gBusy=true;$('gGo').disabled=true;
   try{await Promise.all(sel.map(r=>r.job));await loadJs(LIBS.zip);const out=new JSZip();const all=new J({orientation:'landscape',unit:'mm',format:'a4'});
@@ -811,13 +857,13 @@ $('gGo').addEventListener('click',async()=>{
     const cv=document.createElement('canvas');
     for(let i=0;i<sel.length;i++){const r=sel[i];prog(i,sel.length,`${i+1} / ${sel.length}: ${r.lat} tayyorlanmoqda...`);
       const d={cat,lat:r.lat,bd:r.bd,place:r.place,org:settings.org??'Uzbekistan Football Association',num:r.num,to,dx:settings.dx||0,dy:settings.dy||0};
-      drawCard(cv,d,r.photo);const jpg=cv.toDataURL('image/jpeg',.92);
+      const exId=findEx({...r,cat}),old=exId?rows.get(exId):{};let ph=r.photo;if(!ph&&old.photo){ph=await dbImg(old.photo);if(!ph)throw new Error('photo')}
+      drawCard(cv,d,ph);const jpg=cv.toDataURL('image/jpeg',.92);
       const one=new J({orientation:'landscape',unit:'mm',format:'a4'});one.addImage(jpg,'JPEG',0,0,297,210);const base=(pad(i+1)+' '+r.num+' '+r.lat).replace(/[\\/:*?"<>|]+/g,'-');out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});out.file('PNG/'+base+'.png',cv.toDataURL('image/png').split(',')[1],{base64:true});
       if(i)all.addPage('a4','landscape');all.addImage(jpg,'JPEG',0,0,297,210);
       let photo='';if(as&&r.photo){try{photo=(await as.upload(await toBlob(r.photo,.85,900))).id}catch(e){}}
-      const exId=r.pin?[...rows.entries()].find(([k,x])=>x.pin===r.pin)?.[0]:null;const old=exId?rows.get(exId):{};
-      const hist=Array.isArray(old.hist)?[...old.hist]:[];if(exId&&old.from&&(old.from!==from||old.cat!==cat))hist.push({cat:old.cat,from:old.from,to:old.to,num:old.num});
-      await put(exId||newId(),{...old,name:r.name||old.name||r.lat,lat:r.lat,bd:r.bd,pin:r.pin,pass:r.pass||old.pass||'',region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',cat,num:r.num,from,to,hist,photo:photo||old.photo||'',updated:Date.now()});
+      const hist=histFor(old,{cat,from,to});
+      await put(exId||newId(),{...old,name:r.name||old.name||r.lat,lat:r.lat,bd:r.bd,pin:r.pin||old.pin||'',pass:r.pass||old.pass||'',place:r.place,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',cat,num:r.num,from,to,hist,photo:photo||old.photo||'',updated:Date.now()});
     }
     out.file('_HAMMASI.pdf',all.output('blob'));prog(1,1,'Arxiv yig\'ilmoqda...');
     const zb=await out.generateAsync({type:'blob'});const nm=(note||'guruh')+' '+cat+(ren?' yangilash':' litsenziyalar')+'.zip';
@@ -825,7 +871,7 @@ $('gGo').addEventListener('click',async()=>{
     $('gN').textContent=`${sel.length} ta litsenziya ${ren?'yangilandi (raqamlar o\'zgarmadi)':'tayyor'} va bazaga ${ren?'yozildi':'qo\'shildi'}. Arxivda PDF, JPG va PNG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: "Litsenziyalarni tayyorlash"ni qayta bosmang, bazaga qo\'shilgan, faqat yuklab olish uchun pastdagi tugmani bosing.');
     if(!ok){const b=document.createElement('button');b.className='btn';b.textContent='Arxivni yuklab olish';b.onclick=()=>save2(nm,zb);$('gN').appendChild(document.createTextNode(' '));$('gN').appendChild(b)}
     toast(sel.length+' ta litsenziya tayyor');G=[];$('gTW').hidden=true;$('gSum').textContent='';$('gZip').value='';gZipFile=null;$('gRead').disabled=true;
-  }catch(e){$('gN').textContent='Xato: '+(e&&e.code==='loading'?'baza hali yuklanmoqda.':'tayyorlab bo\'lmadi. Qaytadan urinib ko\'ring.')}
+  }catch(e){console.error(e);$('gN').textContent='Xato: '+(e&&e.code==='loading'?'baza hali yuklanmoqda.':'tayyorlab bo\'lmadi. Qaytadan urinib ko\'ring.')}
   finally{gBusy=false;$('gGo').disabled=!G.length}
 });
 // ---- D licence (UFA 'D' Coaching Licence Award), A4 portrait, reference width 1174 ----
@@ -858,7 +904,7 @@ const dFont=()=>document.fonts&&document.fonts.load?Promise.all([document.fonts.
 $('dReg').innerHTML='<option value="">—</option>'+opt(REG);$('dPlaceS').value='Samarkand, Uzbekistan';
 $('dPlaceS').addEventListener('change',()=>{const v=$('dPlaceS').value;$('dPlaceL').hidden=!!v;if(v)$('dPlace').value=v;else{$('dPlace').value='';$('dPlace').focus()}dRender()});
 function dDates(){const e=$('dE').value||$('dS').value;$('dWhen').value=whenTxt($('dS').value,$('dE').value);if(e){const y=+e.slice(0,4)+3;$('dTo').value=y+'-12-31';$('dNum').value=nextNum('D',e)}dRender()}
-$('dB').addEventListener('click',async()=>{if(!$('dS').value){const t=iso(today());$('dS').value=t;$('dE').value=t;dDates()}$('ovD').classList.add('open');await dFont();loadTplD();dRender()});
+$('dB').addEventListener('click',async()=>{if(dEdit){dEdit=null;$('dNames').value='';$('dN').textContent='';$('dS').value=''}if(!$('dS').value){const t=iso(today());$('dS').value=t;$('dE').value=t;dDates()}$('ovD').classList.add('open');await dFont();loadTplD();dRender()});
 $('dS').addEventListener('change',()=>{if(!$('dE').value||$('dE').value<$('dS').value)$('dE').value=$('dS').value;dDates()});
 $('dE').addEventListener('change',dDates);
 ['dPlace','dWhen','dTo','dNum','dNames'].forEach(i=>$(i).addEventListener('input',dRender));$('dTo').addEventListener('change',dRender);
@@ -866,7 +912,8 @@ $('dDocx').addEventListener('change',async()=>{const f=$('dDocx').files[0];if(!f
   const cur=$('dNames').value.trim();$('dNames').value=(cur?cur+'\n':'')+n.join('\n');$('dN').textContent=n.length+' ta ism Word fayldan olindi. Tekshirib chiqing.';dRender()}catch(e){$('dN').textContent='Word faylni o\'qib bo\'lmadi.'}});
 $('dTpl').addEventListener('change',async()=>{const f=$('dTpl').files[0];if(!f)return;$('dTplN').textContent='Blanka yuklanmoqda...';try{const as=await claude.use('assets');if(!as)throw 0;const r=await as.upload(f);settings={...settings,tplD:r.id};if(sdoc)await sdoc.set(settings);loadTplD();toast('D blanka saqlandi')}catch(e){$('dTplN').textContent='Blankani saqlab bo\'lmadi.'}});
 function setDPlace(v){const o=[...$('dPlaceS').options].some(x=>x.value&&x.value===v);$('dPlaceS').value=o?v:'';$('dPlaceL').hidden=o;$('dPlace').value=v}
-async function openD(id){const r=rows.get(id);if(!r)return;let pl=r.coursePlace||'',wh=r.courseWhen||'';
+let dEdit=null;
+async function openD(id){const r=rows.get(id);if(!r)return;dEdit={id,num:r.num||''};let pl=r.coursePlace||'',wh=r.courseWhen||'';
   if(!pl&&r.course){const i=r.course.lastIndexOf(', on ');if(i>0){pl=r.course.slice(0,i);wh=r.course.slice(i+2)}else pl=r.course}
   $('dS').value=r.courseS||r.from||'';$('dE').value=r.courseE||r.from||'';setDPlace(pl||'Samarkand, Uzbekistan');$('dWhen').value=wh||whenTxt($('dS').value,$('dE').value);
   $('dTo').value=r.to||'';$('dNum').value=r.num||'';$('dReg').value=r.region||'';$('dNote').value=r.note||'';$('dNames').value=r.lat||latOf(r.name);$('dN').textContent='Bitta murabbiy litsenziyasi qayta chiqariladi. Raqam o\'zgarmaydi, bazadagi yozuv yangilanadi.';
@@ -886,28 +933,29 @@ $('dGo').addEventListener('click',async()=>{if(dBusy)return;const names=dNames()
       drawD(cv,dData(lat,num));const jpg=cv.toDataURL('image/jpeg',.92);
       const one=new J({orientation:'portrait',unit:'mm',format:'a4'});one.addImage(jpg,'JPEG',0,0,210,297);const base=(pad(i+1)+' '+num+' '+lat).replace(/[\\/:*?"<>|]+/g,'-');
       out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});out.file('PNG/'+base+'.png',cv.toDataURL('image/png').split(',')[1],{base64:true});if(i)all.addPage('a4','portrait');all.addImage(jpg,'JPEG',0,0,210,297);
-      const id=byNum.get(num);const old=id?rows.get(id):{};
-      await put(id||newId(),{...old,name:old.name||lat.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase()),lat,cat:'D',num,from,to,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',hist:Array.isArray(old.hist)?old.hist:[],course:$('dPlace').value.trim()+', '+$('dWhen').value.trim(),coursePlace:$('dPlace').value.trim(),courseWhen:$('dWhen').value.trim(),courseS:$('dS').value,courseE:$('dE').value,updated:Date.now()});
+      // a record is updated only for the same person; a reused number never overwrites somebody else
+      const re=dEdit&&names.length===1&&num===dEdit.num?dEdit.id:null,bn=byNum.get(num),id=re||(bn&&sameName(rows.get(bn),{lat})?bn:null);const old=id&&rows.get(id)||{};
+      await put(id||newId(),{...old,name:old.name&&(old.lat||latOf(old.name))===lat?old.name:lat.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase()),lat,cat:'D',num,from,to,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',hist:Array.isArray(old.hist)?old.hist:[],course:$('dPlace').value.trim()+', '+$('dWhen').value.trim(),coursePlace:$('dPlace').value.trim(),courseWhen:$('dWhen').value.trim(),courseS:$('dS').value,courseE:$('dE').value,updated:Date.now()});
     }
     out.file('_HAMMASI.pdf',all.output('blob'));$('dBar').style.width='100%';$('dN').textContent='Arxiv yig\'ilmoqda...';
     const zb=await out.generateAsync({type:'blob'});const nm=((note||'guruh')+' D litsenziyalar.zip').replace(/[\\/:*?"<>|]+/g,'-');const ok=await save2(nm,zb);
     $('dN').textContent=`${names.length} ta D litsenziya tayyor va bazaga qo'shildi. Arxivda PDF, JPG va PNG fayllar bor.`+(ok?'':' Yuklab olish bekor qilindi: qayta tayyorlamang, pastdagi tugmani bosing.');
     if(!ok){const b=document.createElement('button');b.className='btn';b.textContent='Arxivni yuklab olish';b.onclick=()=>save2(nm,zb);$('dN').appendChild(document.createTextNode(' '));$('dN').appendChild(b)}
-    toast(names.length+' ta D litsenziya tayyor');$('dNames').value='';$('dNum').value=nextNum('D',from);dRender();
+    dEdit=null;toast(names.length+' ta D litsenziya tayyor');$('dNames').value='';$('dNum').value=nextNum('D',from);dRender();
   }catch(e){$('dN').textContent='Xato: '+(e&&e.code==='loading'?'baza hali yuklanmoqda.':'tayyorlab bo\'lmadi. Qaytadan urinib ko\'ring.')}
   finally{dBusy=false;$('dGo').disabled=false}});
 // import
 function pDate(s){s=(s||'').trim();let m=/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(s);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);m=/^(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4})/.exec(s);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);return''}
-function pCat(s){s=(s||'').trim();if(/pro/i.test(s))return'Pro';const m=/(^|[^a-z])([abc])([^a-z]|$)/i.exec(s);return m?m[2].toUpperCase():''}
+function pCat(s){s=(s||'').trim();if(/pro/i.test(s))return'Pro';const m=/(^|[^a-z])([abcd])([^a-z]|$)/i.exec(s);return m?m[2].toUpperCase():''}
 function pReg(s){const k=(s||'').toLowerCase().replace(/[‘’ʻʼ`']/g,"'").trim();if(!k)return'';const f=REG.find(r=>r.toLowerCase()===k)||REG.find(r=>k.includes(r.toLowerCase().split(' ')[0].slice(0,5)));if(f==='Toshkent shahri'&&/vil/.test(k))return'Toshkent viloyati';if(f==='Toshkent viloyati'&&/(sh|city)/.test(k)&&!/vil/.test(k))return'Toshkent shahri';return f||s.trim()}
-function splitLine(l,sep){if(sep!==',')return l.split(sep);const out=[];let cur='',q=false;for(const ch of l){if(ch==='"'){q=!q}else if(ch===','&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out}
+function splitLine(l,sep){const out=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch!=='"')cur+=ch;else if(l[i+1]==='"'){cur+='"';i++}else q=false}else if(ch==='"'&&!cur.trim()){cur='';q=true}else if(ch===sep){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out}
 function parse(txt){
   const lines=txt.replace(/^﻿/,'').split(/\r?\n/).filter(l=>l.trim());if(!lines.length)return{ok:[],bad:0,dup:0};
   const sep=lines[0].includes('\t')?'\t':lines[0].includes(';')?';':',';
   const have=new Set([...rows.values()].flatMap(r=>[(r.name||'').toLowerCase()+'|'+r.cat+'|'+r.from,...(r.pin?['#'+r.pin]:[])]));
   const ok=[];let bad=0,dup=0;
-  lines.forEach((l,i)=>{const c=splitLine(l,sep).map(x=>x.replace(/^"|"$/g,'').trim());
-    if(i===0&&/(f\.?i|ism|name|фио)/i.test(c[0]))return;
+  lines.forEach((l,i)=>{const c=splitLine(l,sep).map(x=>x.trim());
+    if(i===0&&!pCat(c[2])&&/(f\.?i|ism|name|фио)/i.test(c[0]))return; // a first row such as "Ismoilov ..." is a coach, not a heading
     const d={name:(c[0]||'').replace(/\s+/g,' '),region:pReg(c[1]),cat:pCat(c[2]),from:pDate(c[3]),to:pDate(c[4]),club:c[5]||'',phone:c[6]||'',num:c[7]||'',bd:pDate(c[8]),pin:(c[9]||'').replace(/\D/g,''),hist:[],note:'',updated:Date.now()};
     if(!d.to&&d.from)d.to=plus3(d.from);
     if(!d.name||!d.cat){bad++;return}
@@ -917,7 +965,7 @@ function parse(txt){
 function preview(){const p=parse($('impT').value);$('impN').textContent=$('impT').value.trim()?`${p.ok.length} ta yangi murabbiy topildi`+(p.dup?`, ${p.dup} tasi bazada bor`:'')+(p.bad?`, ${p.bad} qatorda ism yoki toifa yo'q`:'')+'.':''}
 $('impB').addEventListener('click',()=>{$('impN').textContent='';$('ovI').classList.add('open')});
 $('impT').addEventListener('input',preview);
-$('impF').addEventListener('change',async()=>{const f=$('impF').files[0];if(!f)return;$('impT').value=await f.text();preview()});
+$('impF').addEventListener('change',async()=>{const f=$('impF').files[0];if(!f)return;const b=new Uint8Array(await f.arrayBuffer());let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){t=new TextDecoder('windows-1251').decode(b)}$('impT').value=t;$('impF').value='';preview()});
 $('impGo').addEventListener('click',async()=>{
   const p=parse($('impT').value);if(!p.ok.length){$('impN').textContent='Import qilinadigan yangi qator yo\'q.';return}
   const b=$('impGo');b.disabled=true;let n=0;

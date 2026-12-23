@@ -45,17 +45,21 @@ const mapErr = e => {
 };
 let chanN = 0;
 function watch(coll, onChange) {
-  let ch = null, timer = null;
+  // cur is the live channel: removing an old one also reports CLOSED, which must not start another reconnect
+  let cur = null, wait = 3000, lost = false;
   const start = () => {
-    ch = sb.channel('w' + (++chanN))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'coll=eq.' + coll }, p => onChange(p))
+    const ch = sb.channel('w' + (++chanN)); cur = ch;
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: 'docs', filter: 'coll=eq.' + coll }, p => onChange(p))
       .subscribe(st => {
-        if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
-          clearTimeout(timer); timer = setTimeout(() => { sb.removeChannel(ch); start(); onChange(null); }, 3000);
-        }
+        if (ch !== cur) return;
+        if (st === 'SUBSCRIBED') { wait = 3000; if (lost) { lost = false; onChange(null); } return; }
+        if (st !== 'CHANNEL_ERROR' && st !== 'TIMED_OUT' && st !== 'CLOSED') return;
+        cur = null; lost = true;
+        setTimeout(() => { sb.removeChannel(ch); start(); }, wait); wait = Math.min(wait * 2, 60000);
       });
   };
   start();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && lost) onChange(null); });
 }
 async function fetchColl(coll) {
   const out = []; let from = 0;
@@ -160,9 +164,9 @@ const sample = {
 };
 async function aiAvailable() {
   if (aiOk !== null) return aiOk;
-  try { const { data } = await sb.functions.invoke('read-doc', { body: { ping: true } }); aiOk = !!(data && data.ok); }
-  catch (e) { aiOk = false; }
-  return aiOk;
+  try { const { data } = await sb.functions.invoke('read-doc', { body: { ping: true } }); if (data) aiOk = !!data.ok; }
+  catch (e) { /* network hiccup: ask again next time */ }
+  return !!aiOk;
 }
 
 /* ---------- downloads ---------- */
@@ -247,7 +251,7 @@ async function onSession(session) {
     $g('sbMsg').innerHTML = `<b>${esc(email)}</b> uchun ruxsat berilmagan.<br>Admin sizni "Foydalanuvchilar" ro'yxatiga qo'shishi kerak.`;
     $g('sbOut').hidden = false; return;
   }
-  started = true;
+  started = true; window.__role = role;
   gate.remove();
   addMenu();
   readyRes();
