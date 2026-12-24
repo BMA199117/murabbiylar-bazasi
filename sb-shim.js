@@ -18,6 +18,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const PH = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 const signed = new Map();
 window.__blobUrl = id => (id && signed.get(id)) || PH;
+window.__blobFresh = async id => { signed.delete(id); await signIds([id]); return window.__blobUrl(id); };
 const BLOB_KEYS = new Set(['photo', 'tpl', 'tplD']);
 function collectIds(v, out) {
   if (!v || typeof v !== 'object') return out;

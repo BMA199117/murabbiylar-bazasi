@@ -253,10 +253,10 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <div class="db"><div class="lg"><div class="f">
 <div class="ups">
 <label class="up" id="upP"><span id="upPt">Murabbiy rasmi<br><span class="hint">3×4 surat, bosing yoki tashlang</span></span><input type="file" accept="image/*" id="lPhoto"></label>
-<label class="up" id="upD"><span id="upDt">Pasport (rasm yoki skan)<br><span class="hint">Ma'lumotlar avtomatik o'qiladi, pasport saqlanmaydi</span></span><input type="file" accept="image/*" id="lPass"></label>
+<label class="up" id="upD"><span id="upDt">Pasport va eski litsenziya<br><span class="hint">Rasm yoki PDF, bir nechta fayl tanlash mumkin. Avtomatik o'qiladi, saqlanmaydi</span></span><input type="file" accept="image/*,application/pdf" id="lPass" multiple></label>
 </div>
 <div class="phb" id="phB" hidden><p class="note" id="phN" role="status"></p><button type="button" class="btn" id="phFix" hidden>Rasmni yaxshilash</button><button type="button" class="btn" id="phCmp" hidden>Solishtirish</button></div>
-<div class="ai"><button type="button" class="btn" id="readB" disabled>Pasportdan o'qish</button><span class="note" id="readN"></span></div>
+<div class="ai"><button type="button" class="btn" id="readB" disabled>Hujjatdan o'qish</button><span class="note" id="readN"></span></div>
 <div class="sec">Shaxsiy ma'lumotlar</div>
 <label class="w">F.I.Sh *<input id="lName" autocomplete="off"></label>
 <label>Tug'ilgan sana<input type="date" id="lBd"></label>
@@ -270,8 +270,9 @@ code{background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:any
 <label>Litsenziya raqami<input id="lNum" autocomplete="off" placeholder="masalan: C-23/0005"></label>
 <label>Berilgan sana *<input type="date" id="lFrom"></label>
 <label><span>Amal qilish muddati <span class="hint">· +3 yil</span></span><input type="date" id="lTo"></label>
+<p class="note w" id="lHint" role="status" hidden></p>
 <div class="sec">Litsenziyada yoziladigan matn</div>
-<label class="w"><span>Litsenziyadagi ism <span class="hint">· lotincha, katta harflar bilan</span></span><input id="lLat" autocomplete="off"></label>
+<label class="w"><span>Litsenziyadagi ism <span class="hint">· inglizcha yozuvda (KH, K, U), qo'lda o'zgartirish mumkin</span></span><input id="lLat" autocomplete="off"></label>
 <label>Tug'ilgan joyi<input id="lPlace" autocomplete="off"></label>
 <label>Tashkilot qatori<input id="lOrg" autocomplete="off"></label>
 <div class="sec">Blanka <span class="hint">(bir marta yuklanadi, saqlanib qoladi)</span></div>
@@ -481,7 +482,7 @@ function rNumFill(){const r=rows.get(editId)||{},c=$('rCat').value;$('rNum').val
 $('rCat').addEventListener('change',rNumFill);
 $('iNum').addEventListener('input',()=>{if($('rCat').value===$('iCat').value)$('rNum').value=$('iNum').value});
 $('rFrom').addEventListener('change',()=>{if(!numFor(rows.get(editId),$('rCat').value))rNumFill()});
-function collect(){const old=editId?rows.get(editId)||{}:{},nm=$('iName').value.trim().replace(/\s+/g,' ');return{...old,lat:old.lat&&(nm===old.name||old.lat!==latOf(old.name))?old.lat:latOf(nm),name:nm,region:$('iReg').value,cat:$('iCat').value,from:$('iFrom').value,to:$('iTo').value||plus3($('iFrom').value),num:$('iNum').value.trim(),phone:$('iPh').value.trim(),club:$('iClub').value.trim(),note:$('iNote').value.trim(),bd:$('iBd').value,pin:$('iPin').value.replace(/\D/g,''),hist:Array.isArray(old.hist)?old.hist:[],updated:Date.now()}}
+function collect(){const old=editId?rows.get(editId)||{}:{},nm=$('iName').value.trim().replace(/\s+/g,' ');return{...old,lat:old.lat&&(nm===old.name||![latRaw(old.name),latOf(old.name)].includes(old.lat))?old.lat:$('iCat').value==='D'?latRaw(nm):latOf(nm),name:nm,region:$('iReg').value,cat:$('iCat').value,from:$('iFrom').value,to:$('iTo').value||plus3($('iFrom').value),num:$('iNum').value.trim(),phone:$('iPh').value.trim(),club:$('iClub').value.trim(),note:$('iNote').value.trim(),bd:$('iBd').value,pin:$('iPin').value.replace(/\D/g,''),hist:Array.isArray(old.hist)?old.hist:[],updated:Date.now()}}
 function check(d){
   const miss=[!d.name&&'F.I.Sh',!d.region&&!editId&&'viloyat',!d.cat&&'toifa',!d.from&&!d.to&&'olingan sana'].filter(Boolean); // most archive records have no region or start date
   if(miss.length)return'To\'ldiring: '+miss.join(', ')+'.';
@@ -573,7 +574,7 @@ function printCanvas(cv,land){
   f.srcdoc=`<!doctype html><html><head><style>@page{size:A4 ${land?'landscape':'portrait'};margin:0}html,body{margin:0;padding:0}img{display:block;width:${land?'297mm':'210mm'};height:${land?'210mm':'297mm'};object-fit:contain}</style></head><body><img src="${url}"></body></html>`;
   f.onload=()=>{const w=f.contentWindow,im=w.document.querySelector('img');const go=()=>{w.focus();w.print();setTimeout(()=>f.remove(),60000)};im.complete?go():im.onload=go};
   document.body.appendChild(f)}
-const waitPhoto=async()=>{if(phJob)await phJob;for(let i=0;i<50&&photoId&&!photoImg;i++)await new Promise(r=>setTimeout(r,100))};
+const waitPhoto=async()=>{if(phJob)await phJob;await dbJob};
 $('lPrint').addEventListener('click',async()=>{if(!tplImg){toast('Avval blankani yuklang');return}await waitPhoto();draw();printCanvas($('lc'),true)});
 $('dPrint').addEventListener('click',()=>{if(!tplDImg){toast('D blanka topilmadi');return}drawDPrev();printCanvas($('dc'),false)});
 $('pPrint').addEventListener('click',async()=>{const id=pId,r=rows.get(id)||{};$('ovP').classList.remove('open');
@@ -599,18 +600,44 @@ $('lReg').innerHTML='<option value="">Tanlang</option>'+opt(REG);$('lCat').inner
 function nextNum(cat,from){const y=(from||iso(today())).slice(2,4);let n=0;const pre=cat==='Pro'?'P':cat,re=new RegExp('^'+(cat==='Pro'?'P(?:RO)?':cat)+'-'+y+'/(\\d+)$','i');for(const r of rows.values()){const m=re.exec(r.num||'');if(m)n=Math.max(n,+m[1]);for(const h of(Array.isArray(r.hist)?r.hist:[])){const k=re.exec(h.num||'');if(k)n=Math.max(n,+k[1])}}return pre+'-'+y+'/'+String(n+1).padStart(4,'0')}
 function setUp(lab,txt,url){const l=$(lab);const sp=l.querySelector('span');if(url){sp.innerHTML='';const im=new Image();im.src=url;im.alt='';sp.appendChild(im)}else sp.innerHTML=txt}
 const upPtxt=$('upPt').innerHTML,upDtxt=$('upDt').innerHTML;
-function showDbPhoto(){if(!photoId)return;const im=new Image();const ph=photoId;im.onload=()=>{if(photoId!==ph||photoImg)return;photoImg=im;draw();$('phB').hidden=false;$('phFix').hidden=false};im.crossOrigin='anonymous';im.src=__blobUrl(photoId)}
+// a stored photo: when the browser's saved copy or the signed link can't be used, a fresh one is fetched
+const imgFrom=u=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(im.naturalWidth>1?im:null);im.onerror=()=>ok(null);im.crossOrigin='anonymous';im.src=u});
+async function dbImg(id){const im=await imgFrom(__blobUrl(id));if(im)return im;try{const q=await fetch(await __blobFresh(id),{cache:'reload'});return q.ok?await imgFrom(URL.createObjectURL(await q.blob())):null}catch(e){return null}}
+let dbJob=null;const showDbPhoto=()=>dbJob=dbShow();
+async function dbShow(){const ph=photoId;if(!ph)return;const im=await dbImg(ph);if(photoId!==ph||photoImg)return;$('phB').hidden=false;
+  if(!im){photoId='';setUp('upP',upPtxt,'');$('phN').textContent='Bazadagi rasm ochilmadi, rasmni qayta yuklang.';$('phN').classList.add('warn');lHint();draw();return}
+  photoImg=im;draw();$('phFix').hidden=false}
 // a coach typed in or read from the passport is linked to the record that is already in the database, so renewing never makes a second one
 let lAuto=false,lPrev=null,lHand=false; // lHand: the number was typed by hand, so nothing may replace it
-$('lNum').addEventListener('input',()=>{lHand=!!$('lNum').value.trim()});
+$('lNum').addEventListener('input',()=>{lHand=!!$('lNum').value.trim();lHint()});
 const lKeepNum=()=>lHand&&numKey($('lNum').value)[0]===$('lCat').value[0];
-function lMatch(){if(lEdit&&!lAuto)return;const id=findEx(lData());if(id===lEdit)return;
+// lCatHand: the category was chosen by hand. lDoc: what was read from the uploaded old licence
+let lCatHand=false,lDoc=null;
+const catOf=n=>{const m=/^(PRO|P|[ABC])-/.exec(normNum(n));return m?m[1][0]==='P'?'Pro':m[1]:''};
+// renewal: category, number and spelling come from the old licence that was uploaded, else from the database
+function lFill(){if(!$('lRen').checked)return;const r=lEdit?rows.get(lEdit):null,doc=lDoc&&lDoc.num||'';
+  if(!lCatHand&&!lKeepNum()){const c=catOf(doc)||(r&&AFC.includes(r.cat)?r.cat:'');if(c)$('lCat').value=c}
+  if(!lKeepNum())$('lNum').value=doc&&catOf(doc)===$('lCat').value?doc:numFor(r,$('lCat').value);
+  if($('lLat').dataset.t!=='1'&&(r||$('lLat').value))$('lLat').value=latBest($('lLat').value,lDoc&&lDoc.lat,r)}
+// same name but another birth date: may be the same person with a misread date, so the user decides
+function alike(d){const pin=/^\d{14}$/.test(d.pin||'')?d.pin:'';return fold(d.lat||latOf(d.name)).includes(' ')?[...rows].filter(([,r])=>r.cat!=='D'&&!(pin&&/^\d{14}$/.test(r.pin||''))&&sameName(d,r)).slice(0,3):[]}
+const alikeTxt=r=>r.name+(r.bd?', '+human(r.bd):'')+(r.num?', '+r.num:'');
+function lHint(){const h=$('lHint'),ren=$('lRen').checked,r=lEdit?rows.get(lEdit):null,t=[];h.textContent='';
+  if(ren&&!$('lNum').value.trim())t.push(r&&r.num?'Bu murabbiyning '+$('lCat').value+' toifa raqami bazada yo\'q (bazada: '+r.num+'). Toifani tekshiring yoki raqamni qo\'lda kiriting.':'Eski litsenziya raqami topilmadi: eski litsenziyani ham yuklang yoki raqamni qo\'lda kiriting.');
+  if(ren&&!photoBlob&&!photoId&&!phJob)t.push('Rasm topilmadi: murabbiy rasmini yuklang.');
+  if(ren&&lDoc&&lDoc.num&&r){const db=numFor(r,catOf(lDoc.num));if(db&&numKey(db)!==numKey(lDoc.num))t.push('Eski litsenziyada '+lDoc.num+', bazada '+db+' turibdi, to\'g\'risini tekshiring.')}
+  if(!ren&&lDoc&&lDoc.num)t.push('Eski litsenziya raqami '+lDoc.num+'. Yangilash uchun "Yangilash" belgisini qo\'ying.');
+  const like=lEdit||!$('lName').value.trim()?[]:alike(lData());if(like.length)t.push('Bazada shunga o\'xshash murabbiy bor, shu odam bo\'lsa tanlang:');
+  h.textContent=t.join(' ');h.classList.toggle('warn',ren&&!!t.length);
+  for(const[id,x]of like){const b=document.createElement('button');b.type='button';b.className='btn';b.style.margin='6px 6px 0 0';b.textContent=alikeTxt(x);b.addEventListener('click',()=>{lLink(id);lAuto=false;draw()});h.appendChild(b)}
+  h.hidden=!t.length}
+function lLink(id){
   if(lAuto&&photoId&&!photoBlob){photoId='';photoImg=null;phReset();setUp('upP',upPtxt,'')}
-  lEdit=id;lAuto=!!id;if(!id){$('readN').textContent='';draw();return}
-  const r=rows.get(id);$('readN').textContent='Bu murabbiy bazada bor ('+r.name+(r.num?', '+r.num:'')+'): litsenziya uning kartochkasiga yoziladi.';
-  if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||'';
-  if($('lRen').checked&&!lKeepNum()){const n=numFor(r,$('lCat').value);if(n)$('lNum').value=n}
-  if(r.photo&&!photoBlob&&!photoId){photoId=r.photo;setUp('upP',upPtxt,__blobUrl(photoId));showDbPhoto()}draw()}
+  lEdit=id;lAuto=!!id;const r=id?rows.get(id):null;$('readN').textContent=r?'Bu murabbiy bazada bor ('+r.name+(r.num?', '+r.num:'')+'): litsenziya uning kartochkasiga yoziladi.':'';
+  if(r){if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||'';
+    if(r.photo&&!photoBlob&&!photoId&&!phJob){photoId=r.photo;setUp('upP',upPtxt,__blobUrl(photoId));showDbPhoto()}}
+  lFill();lHint()}
+function lMatch(){if(!lEdit||lAuto){const id=findEx(lData());if(id!==lEdit)lLink(id)}lHint();draw()}
 ['lName','lLat','lBd','lPin','lNum'].forEach(i=>$(i).addEventListener('change',lMatch));
 function openL(id){
   lEdit=id||null;const r=id?rows.get(id)||{}:{};
@@ -618,8 +645,8 @@ function openL(id){
   setUp('upP',upPtxt,photoId?__blobUrl(photoId):'');setUp('upD',upDtxt,'');
   $('readB').disabled=true;$('readN').textContent='';$('lErr').hidden=true;
   $('lName').value=r.name||'';$('lBd').value=r.bd||'';$('lPin').value=r.pin||'';$('lPassNo').value=r.pass||'';$('lReg').value=r.region||'';$('lClub').value=r.club||'';
-  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||(r.to?'':iso(today()));$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;lAuto=false;lPrev=null;lHand=false;
-  $('lLat').dataset.t=r.lat?'1':'';fillSet();if(r.place)$('lPlace').value=r.place;
+  $('lLat').value=r.lat||latOf(r.name||'');$('lCat').value=r.cat||'C';$('lFrom').value=r.from||(r.to?'':iso(today()));$('lTo').value=r.to||plus3($('lFrom').value);$('lNum').value=r.num||nextNum($('lCat').value,$('lFrom').value);$('lRen').checked=false;lAuto=false;lPrev=null;lHand=false;lCatHand=false;lDoc=null;
+  $('lLat').dataset.t=r.lat?'db':'';$('lHint').hidden=true;fillSet();if(r.place)$('lPlace').value=r.place;
   showDbPhoto();
   $('ovE').classList.remove('open');$('ovL').classList.add('open');draw();
 }
@@ -636,8 +663,8 @@ function phReset(){phSeq++;phCur=null;phJob=null;$('phB').hidden=true;$('phFix')
 async function phApply(){const seq=phSeq,c=phPick(phCur);photoImg=c;photoBlob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.95));if(seq!==phSeq)return;
   setUp('upP','',URL.createObjectURL(photoBlob));$('phN').textContent=phText(phCur);$('phN').classList.toggle('warn',['poor','noface','fail'].includes(phCur.level));$('phCmp').hidden=!phCur.res||phCur.level==='noface';draw()}
 function phRun(get){phReset();const seq=phSeq;$('phB').hidden=false;$('phN').textContent='Rasm yaxshilanmoqda, orqa fon oqartirilmoqda...';
-  const job=(async()=>{let c;try{c=await get()}catch(e){if(seq===phSeq){$('phN').textContent='Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.';$('phN').classList.add('warn')}return}
-    const p=await fixPhoto(c);if(seq!==phSeq)return;phCur=p;await phApply()})();phJob=job;return job}
+  const job=(async()=>{let c;try{c=await get()}catch(e){if(seq===phSeq){$('phN').textContent='Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.';$('phN').classList.add('warn');phJob=null;lHint()}return}
+    const p=await fixPhoto(c);if(seq!==phSeq)return;phCur=p;await phApply()})();phJob=job;lHint();return job}
 $('lPhoto').addEventListener('change',()=>{const f=$('lPhoto').files[0];if(!f)return;photoBlob=f;photoId='';photoImg=null;setUp('upP','',URL.createObjectURL(f));phRun(async()=>{let c;try{c=await imgCanvas(f)}catch(e){photoBlob=null;setUp('upP',upPtxt,'');throw e}return c})});
 $('phFix').addEventListener('click',()=>{const im=photoImg;if(!im)return;phRun(async()=>{const c=document.createElement('canvas');c.width=im.naturalWidth||im.width;c.height=im.naturalHeight||im.height;c.getContext('2d').drawImage(im,0,0);return c})});
 let fDone=null;
@@ -645,29 +672,49 @@ function phCompare(p,done){const put=(id,c)=>{const o=$(id);o.width=c.width;o.he
   $('fN').textContent=(p.level==='poor'?'⚠ '+POOR+'. ':'')+(p.notes.length?'Bajarildi: '+p.notes.join(', ')+'. ':'')+'Odamni tanib bo\'lishini va chetlari toza kesilganini tekshiring.';fDone=u=>{p.use=u;$('ovF').classList.remove('open');done()};$('ovF').classList.add('open')}
 $('fUseA').addEventListener('click',()=>fDone&&fDone('orig'));$('fUseB').addEventListener('click',()=>fDone&&fDone('res'));
 $('phCmp').addEventListener('click',()=>{if(phCur&&phCur.res)phCompare(phCur,phApply)});
-$('lPass').addEventListener('change',()=>{const f=$('lPass').files[0];if(!f)return;passBlob=f;setUp('upD','',URL.createObjectURL(f));$('readB').disabled=false;readPass()});
+$('lPass').addEventListener('change',()=>{const f=[...$('lPass').files];if(!f.length)return;passBlob=f;setUp('upD',f.length+' ta fayl tanlandi',f[0].type.startsWith('image/')?URL.createObjectURL(f[0]):'');$('readB').disabled=false;readPass()});
 $('lFrom').addEventListener('change',()=>{$('lTo').value=plus3($('lFrom').value);if(!lEdit&&!$('lRen').checked&&!lKeepNum())$('lNum').value=nextNum($('lCat').value,$('lFrom').value);draw()});
-$('lCat').addEventListener('change',()=>{if(lKeepNum()){draw();return}lHand=false;const r=lEdit&&rows.get(lEdit);if($('lRen').checked){$('lNum').value=numFor(r,$('lCat').value);draw();return}if(!r||lAuto||r.cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);else $('lNum').value=r.num||$('lNum').value;draw()});
-$('lRen').addEventListener('change',()=>{const r=lEdit?rows.get(lEdit):null;
-  if($('lRen').checked){lPrev={lFrom:$('lFrom').value,lTo:$('lTo').value,lNum:$('lNum').value};$('lFrom').value=iso(today());$('lTo').value=plus3($('lFrom').value);if(!lKeepNum())$('lNum').value=numFor(r,$('lCat').value);if(!$('lNum').value)$('lNum').focus()}
-  else if(lPrev){for(const k in lPrev)if(k!=='lNum'||!lKeepNum())$(k).value=lPrev[k];lPrev=null}draw()});
+$('lCat').addEventListener('change',()=>{lCatHand=true;if(lKeepNum()){lHint();draw();return}lHand=false;const r=lEdit&&rows.get(lEdit);if($('lRen').checked){lFill();lHint();draw();return}if(!r||lAuto||r.cat!==$('lCat').value)$('lNum').value=nextNum($('lCat').value,$('lFrom').value);else $('lNum').value=r.num||$('lNum').value;draw()});
+$('lRen').addEventListener('change',()=>{
+  if($('lRen').checked){lPrev={lCat:$('lCat').value,lFrom:$('lFrom').value,lTo:$('lTo').value,lNum:$('lNum').value,lLat:$('lLat').value};$('lFrom').value=iso(today());$('lTo').value=plus3($('lFrom').value);lFill();if(!$('lNum').value)$('lNum').focus()}
+  else if(lPrev){const keep=lKeepNum();for(const k in lPrev)if(!(keep&&(k==='lNum'||k==='lCat'))&&!(k==='lLat'&&$('lLat').dataset.t==='1')&&!(k==='lCat'&&lCatHand))$(k).value=lPrev[k];lPrev=null}lHint();draw()});
 $('lf').addEventListener('input',()=>draw());
-function latOf(n){return(n||'').split(/\s+/).filter(Boolean).slice(0,2).join(' ').toUpperCase()}
-$('lName').addEventListener('input',()=>{if(!$('lLat').dataset.t)$('lLat').value=latOf($('lName').value)});$('lLat').addEventListener('input',()=>{$('lLat').dataset.t='1'});
+const latRaw=n=>(n||'').split(/\s+/).filter(Boolean).slice(0,2).join(' ').toUpperCase();
+// English spelling as on the AFC cards: Xurozov -> KHUROZOV, Qodirov -> KODIROV, Jo'rayev -> JURAEV, G'ulom -> GULOM. English input stays as it is
+function eng(t){return toLat(String(t||'')).toUpperCase().replace(/[’‘ʻʼ`´]/g,"'").replace(/O'/g,'U').replace(/G'/g,'G').replace(/S'H/g,'SKH').replace(/'/g,'')
+  .replace(/X/g,'KH').replace(/Q/g,'K').replace(/(^|[^KSCGZTP])H/g,'$1KH').replace(/([AEIOU])YEV/g,'$1EV').replace(/\s+/g,' ').trim()}
+const latOf=n=>eng(latRaw(n));
+// a stored spelling is kept, unless it is plainly the Uzbek one
+const latDb=r=>!r||!r.lat?latOf(r&&r.name):/[XQ'’‘ʻʼ`´]/.test(r.lat)||r.src!=='arxiv'&&/[AEIOU]YEV/.test(r.lat)?eng(r.lat):r.lat;
+// spelling for a renewed licence: old card, then the database, then conversion of the passport name
+function latBest(lat,card,r){card=toLat(String(card||'')).toUpperCase().replace(/[’‘ʻʼ`´]/g,"'").replace(/[^A-Z' -]+/g,' ').replace(/\s+/g,' ').trim();if(card&&(!lat||sameName({lat},{lat:card},true)))return/[XQ']/.test(card)?eng(card):card;return r&&r.lat?latDb(r):eng(lat)}
+$('lName').addEventListener('input',()=>{if($('lLat').dataset.t!=='1')$('lLat').value=latOf($('lName').value)});$('lLat').addEventListener('input',()=>{$('lLat').dataset.t='1'});
 $('lTpl').addEventListener('change',async()=>{const f=$('lTpl').files[0];if(!f)return;$('tplN').textContent='Blanka yuklanmoqda...';try{const as=await claude.use('assets');if(!as)throw 0;const r=await as.upload(f);settings={...settings,tpl:r.id};if(sdoc)await sdoc.set(settings);loadTpl();toast('Blanka saqlandi')}catch(e){$('tplN').textContent='Blankani saqlab bo\'lmadi.'}});
 async function shrink(blob,max){const u=URL.createObjectURL(blob);const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=u});const k=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);return new Promise(ok=>c.toBlob(ok,'image/jpeg',.88))}
+// one person's documents, read together: passport, previous licence, portrait
+const docAsk=n=>`You get ${n} images (numbered from 0) of one person's documents: possibly a portrait photo, pages of an Uzbek passport or ID card (front/back), and a previous football coaching licence. Answer ONLY with JSON: {"photo_index": number of the image that is a standalone portrait photo (head and shoulders, not a document page); if there is none, the image of the previous coaching licence when a portrait is printed on it; otherwise -1 (never the portrait inside a passport or ID card), "photo_from_licence": true if photo_index is the previous coaching licence, "photo_on_page": true if the portrait is printed inside a larger page or scan (e.g. a sheet with other content), false if that image itself is just the photo, "photo_box": [left, top, right, bottom] edges of that whole portrait photo inside its image as fractions from 0 to 1 (the full rectangular photo including its background and shoulders, not only the face; [0,0,1,1] if the photo fills the image), "surname":"", "given_name":"", "patronymic":"", "birth_date":"YYYY-MM-DD", "pinfl":"14-digit JSHSHIR / Personal number", "doc_number":"passport or ID card number, e.g. AD1234567", "birth_country":"country of the place of birth in English, e.g. Uzbekistan", "old_licence_no":"if one of the images is a previous football coaching licence, diploma or certificate (AFC/UFA C, B, A or Pro), the licence number printed on it exactly, e.g. C-23/0230; otherwise \"\"", "old_licence_name":"the holder's name exactly as printed on that licence, surname first, otherwise \"\""}. Use the Uzbek Latin spelling printed on the Uzbek page of the passport (e.g. JO'RAYEV, XAYITBAYEV), not the English transliteration; if there is no passport or ID card, take the name and birth date from the licence. Read the MRZ to double-check digits. Use "" when unreadable.`;
+async function askDocs(sample,imgs){const tr=imgs.slice(0,6).map(c=>trim(c)),blobs=[];for(const c of tr)blobs.push(await toBlob(c));return{v:await sample.json(docAsk(blobs.length),{images:blobs}),tr}}
+const yes=x=>x===true||x==='true',no=x=>x===false||x==='false';
+function docPhoto(v,imgs,tr){const i=v.photo_index===''||v.photo_index==null?-1:+v.photo_index;if(!(i>=0&&tr[i]))return null;return yes(v.photo_from_licence)?cropBox(tr[i],v.photo_box):no(v.photo_on_page)?wholePhoto(imgs[i]):widePhoto(imgs[i],tr[i],v.photo_box)}
+const cap=w=>String(w||'').trim().toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase());
+const docName=v=>[v.surname,v.given_name,v.patronymic].filter(Boolean).map(cap).join(' ').replace(/ O'g'li$| Qizi$/i,m=>m.toLowerCase());
 async function readPass(){
-  if(!passBlob)return;let sample=null;try{sample=await claude.use('sample')}catch(e){}
+  const files=passBlob;if(!files)return;const mine=()=>passBlob===files;let sample=null;try{sample=await claude.use('sample')}catch(e){}
   if(!sample){$('readN').textContent='Avtomatik o\'qish bu yerda ishlamaydi, ma\'lumotlarni qo\'lda kiriting.';return}
-  $('readB').disabled=true;$('readN').textContent='Pasport o\'qilmoqda...';
-  try{const img=await shrink(passBlob,1600);
-    const v=await sample.json('This is a photo of an identity document (Uzbek passport or ID card). Read it and answer ONLY with JSON: {"surname":"","given_name":"","patronymic":"","birth_date":"YYYY-MM-DD","pinfl":"14 digits (JSHSHIR / Personal No.)","doc_number":"series and number, e.g. AA1234567"}. Write names in Uzbek Latin script with the usual Uzbek spelling (o\', g\', sh, ch). Use "" for anything you cannot read.',{images:[img]});
-    const nm=[v.surname,v.given_name,v.patronymic].filter(Boolean).map(w=>String(w).trim()).map(w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(' ');
-    if(nm)$('lName').value=nm;$('lLat').value=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase();if(/^\d{4}-\d{2}-\d{2}$/.test(v.birth_date||''))$('lBd').value=v.birth_date;const pin=String(v.pinfl||'').replace(/\D/g,'');if(pin.length===14)$('lPin').value=pin;if(v.doc_number)$('lPassNo').value=String(v.doc_number).replace(/\s+/g,'').toUpperCase();
-    $('readN').textContent='O\'qildi. Ma\'lumotlarni tekshirib chiqing.';draw();lMatch();
-    if(dupe&&!lEdit){lEdit=dupe[0];const r=dupe[1];$('readN').textContent='Bu murabbiy bazada bor ('+r.name+'): yangi litsenziya uning kartochkasiga qo\'shiladi.';if(!$('lReg').value)$('lReg').value=r.region||'';if(!$('lClub').value)$('lClub').value=r.club||''}
-  }catch(e){$('readN').textContent=e&&e.code==='rate_limited'?'Juda ko\'p so\'rov, birozdan keyin qayta urinib ko\'ring.':'Pasportni o\'qib bo\'lmadi, ma\'lumotlarni qo\'lda kiriting.'}
-  $('readB').disabled=false;
+  $('readB').disabled=true;$('readN').textContent='Hujjat o\'qilmoqda...';
+  try{const imgs=[];for(const f of files){if(/pdf$/i.test(f.type||f.name))imgs.push(...await pdfPages(new Uint8Array(await f.arrayBuffer()),3));else imgs.push(await imgCanvas(f))}
+    const{v,tr}=await askDocs(sample,imgs);if(!mine())return; // another coach was opened meanwhile
+    const nm=docName(v),lat=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase(),num=v.old_licence_no?normNum(v.old_licence_no):'';
+    lDoc={num,lat:v.old_licence_name||''};
+    if(nm)$('lName').value=nm;// a spelling already typed or stored for this person stays
+    if(lat&&!($('lLat').dataset.t&&sameName({lat},{lat:$('lLat').value},true))){$('lLat').value=latBest(lat,v.old_licence_name,null);$('lLat').dataset.t=''}
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v.birth_date||''))$('lBd').value=v.birth_date;const pin=String(v.pinfl||'').replace(/\D/g,'');if(pin.length===14)$('lPin').value=pin;if(v.doc_number)$('lPassNo').value=String(v.doc_number).replace(/\s+/g,'').toUpperCase();
+    lFill();lMatch();const r=lEdit?rows.get(lEdit):null;
+    // the portrait from the documents is used only when neither the user nor the database has given one
+    if(!photoBlob&&!photoId&&!phJob){const c=docPhoto(v,imgs,tr);if(c)phRun(async()=>c)}
+    $('readN').textContent='O\'qildi, tekshirib chiqing.'+(r?' Bu murabbiy bazada bor ('+r.name+(r.num?', '+r.num:'')+'): litsenziya uning kartochkasiga yoziladi.':'');lHint();draw();
+  }catch(e){console.error(e);if(mine())$('readN').textContent=e&&e.code==='rate_limited'?'Juda ko\'p so\'rov, birozdan keyin qayta urinib ko\'ring.':'Hujjatni o\'qib bo\'lmadi, ma\'lumotlarni qo\'lda kiriting.'}
+  finally{if(mine())$('readB').disabled=false}
 }
 $('readB').addEventListener('click',readPass);
 function lData(){return{name:$('lName').value.trim().replace(/\s+/g,' '),bd:$('lBd').value,pin:$('lPin').value.replace(/\D/g,''),pass:$('lPassNo').value.trim().toUpperCase(),region:$('lReg').value,club:$('lClub').value.trim(),cat:$('lCat').value,num:$('lNum').value.trim(),from:$('lFrom').value,to:$('lTo').value||plus3($('lFrom').value),org:$('lOrg').value.trim(),place:$('lPlace').value.trim(),lat:$('lLat').value.trim().toUpperCase(),dx:+$('lDx').value||0,dy:+$('lDy').value||0}}
@@ -732,7 +779,7 @@ $('lf').addEventListener('submit',async e=>{
   e.preventDefault();if($('lRen').checked)$('lNum').value=normNum($('lNum').value);lMatch();const d=lData();const err=check2(d)||($('lRen').checked&&!d.num?'Yangilashda eski litsenziya raqamini kiriting (masalan C-23/0005).':'');if(err){$('lErr').textContent=err;$('lErr').hidden=false;return}
   $('lErr').hidden=true;const b=$('lSave');b.disabled=true;
   try{
-    if(phJob)await phJob;
+    await waitPhoto();
     if(d.org!==(settings.org??'')||d.dx!==(settings.dx||0)||d.dy!==(settings.dy||0)){settings={...settings,org:d.org,dx:d.dx,dy:d.dy};if(sdoc)await sdoc.set(settings).catch(()=>{})}
     if(photoBlob){let as=null;try{as=await claude.use('assets')}catch(e){}if(as){const sm=await shrink(photoBlob,900);const r=await as.upload(sm);photoId=r.id}}
     if(!d.lat){throw{code:'lat'}}
@@ -750,14 +797,17 @@ const loaded={};function loadJs(u){return loaded[u]??=new Promise((ok,no)=>{cons
 let G=[],gZipFile=null,gBusy=false;
 $('gCat').innerHTML=opt(AFC);$('gReg').innerHTML='<option value="">—</option>'+opt(REG);
 function gNums(){const c=$('gCat').value;$('gNum').value=nextNum(c,$('gFrom').value);renum()}
-$('grpB').addEventListener('click',()=>{if(!G.length){$('gFrom').value=iso(today());$('gTo').value=plus3($('gFrom').value);$('gCat').value='C';gNums()}$('ovG').classList.add('open')});
+$('grpB').addEventListener('click',()=>{if(!G.length){gCatHand=false;$('gFrom').value=iso(today());$('gTo').value=plus3($('gFrom').value);$('gCat').value='C';gNums()}$('ovG').classList.add('open')});
 $('gFrom').addEventListener('change',()=>{$('gTo').value=plus3($('gFrom').value);gNums()});
-$('gCat').addEventListener('change',()=>{gNums();gSync()});
+let gCatHand=false;$('gCat').addEventListener('change',()=>{gCatHand=true;gNums();gSync()});
+// renewal: when all old licences are of one category, that category is selected
+function gAutoCat(){if(!isRen()||gCatHand||!G.length)return;const c=new Set(G.map(r=>{const e=rows.get(findEx({...r,num:'',cat:$('gCat').value}));return catOf(r.keepDoc)||(e&&AFC.includes(e.cat)?e.cat:'')}).filter(Boolean));
+  if(c.size===1&&!c.has($('gCat').value)){$('gCat').value=[...c][0];gNums();G.forEach(r=>{if(!r.keepDoc&&!r.keepHand)r.keep=dbNum(r);check3(r)})}}
 // numbers from the database follow the chosen category, unless read from the old licence or typed by hand
 function gSync(){G.forEach(r=>{if(!r.keepDoc&&!r.keepHand)r.keep=dbNum(r);check3(r)});if(G.length)renderG()}
 const gWarn=i=>{const r=G[i],w=document.querySelector(`#gTb tr[data-w="${i}"] td`);if(w)w.innerHTML=[...r.warn,...r.flags].map(x=>`<div class="warn">⚠ ${esc(x)}</div>`).join('')};
 const isRen=()=>$('gMode').value==='ren';
-$('gMode').addEventListener('change',()=>{const r=isRen();$('gNumL').hidden=r;$('gRenP').hidden=!r;$('gH').textContent=r?'Guruh bo\'yicha litsenziya yangilash (obnavleniya)':'Guruh bo\'yicha litsenziya tayyorlash';$('gGo').textContent=r?'Yangilangan litsenziyalarni tayyorlash':'Litsenziyalarni tayyorlash';gSync()});$('gNum').addEventListener('input',renum);
+$('gMode').addEventListener('change',()=>{const r=isRen();$('gNumL').hidden=r;$('gRenP').hidden=!r;$('gH').textContent=r?'Guruh bo\'yicha litsenziya yangilash (obnavleniya)':'Guruh bo\'yicha litsenziya tayyorlash';$('gGo').textContent=r?'Yangilangan litsenziyalarni tayyorlash':'Litsenziyalarni tayyorlash';gAutoCat();gSync()});$('gNum').addEventListener('input',renum);
 $('gZip').addEventListener('change',()=>{gZipFile=$('gZip').files[0]||null;$('gRead').disabled=!gZipFile;if(gZipFile)gReadAll()});
 $('gRead').addEventListener('click',gReadAll);
 const prog=(i,n,t)=>{$('gBarW').hidden=false;$('gBar').style.width=(n?i/n*100:0)+'%';$('gN').textContent=t};
@@ -799,19 +849,17 @@ async function gReadAll(){
       const imgs=[];for(const f of g.files){try{const ext=f.name.split('.').pop().toLowerCase();if(ext==='pdf'){const buf=await f.async('uint8array');if(!buf.length){row.warn.push('Bo\'sh fayl: '+f.name.split('/').pop());continue}(await pdfPages(buf,3)).forEach(c=>imgs.push(c))}else imgs.push(await imgCanvas(await f.async('blob')))}catch(e){row.warn.push('O\'qib bo\'lmadi: '+f.name.split('/').pop())}}
       if(!imgs.length){row.warn.push('Fayl yo\'q');row.on=false;row.flags=[];continue}
       if(!sample){row.warn.push('Avtomatik o\'qish ishlamadi, qo\'lda kiriting');check3(row);continue}
-      try{const blobs=[],tr=imgs.slice(0,6).map(c=>trim(c));for(const c of tr)blobs.push(await toBlob(c));
-        const v=await sample.json(`You get ${blobs.length} images (numbered from 0) from one person's folder: a portrait photo for a document and pages of an Uzbek passport or ID card (front/back). Answer ONLY with JSON: {"photo_index": number of the image that is a standalone portrait photo (head and shoulders, not a document page; -1 if none), "photo_on_page": true if the portrait is printed inside a larger page or scan (e.g. a sheet with other content), false if that image itself is just the photo, "photo_box": [left, top, right, bottom] edges of that whole portrait photo inside its image as fractions from 0 to 1 (the full rectangular photo including its background and shoulders, not only the face; [0,0,1,1] if the photo fills the image), "surname":"", "given_name":"", "patronymic":"", "birth_date":"YYYY-MM-DD", "pinfl":"14-digit JSHSHIR / Personal number", "doc_number":"e.g. AD1234567", "birth_country":"country of the place of birth in English, e.g. Uzbekistan", "old_licence_no":"if one of the images is a previous football coaching licence, diploma or certificate (AFC/UFA C, B, A or Pro), the licence number printed on it exactly, e.g. C-23/0230; otherwise \"\""}. Use the Uzbek Latin spelling printed on the Uzbek page of the document (e.g. JO'RAYEV, XAYITBAYEV), not the English transliteration. Read the MRZ to double-check digits. Use "" when unreadable.`,{images:blobs});
-        const cap=w=>String(w||'').trim().toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase());
-        row.name=[v.surname,v.given_name,v.patronymic].filter(Boolean).map(cap).join(' ').replace(/ O'g'li$| Qizi$/i,m=>m.toLowerCase());
-        row.lat=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase().trim();
+      try{const{v,tr}=await askDocs(sample,imgs);
+        row.name=docName(v);row.lat=[v.surname,v.given_name].filter(Boolean).join(' ').toUpperCase().trim();
         row.bd=/^\d{4}-\d{2}-\d{2}$/.test(v.birth_date||'')?v.birth_date:'';row.pin=String(v.pinfl||'').replace(/\D/g,'');row.pass=String(v.doc_number||'').replace(/\s+/g,'').toUpperCase();
         if(v.birth_country)row.place=cap(v.birth_country);row.keepDoc=v.old_licence_no?normNum(v.old_licence_no):'';
-        const pi=+v.photo_index;if(pi>=0&&tr[pi]){prog(i,list.length,`${i+1} / ${list.length}: ${g.folder} rasmi yaxshilanmoqda...`);await gPhoto(row,v.photo_on_page===false||v.photo_on_page==='false'?wholePhoto(imgs[pi]):widePhoto(imgs[pi],tr[pi],v.photo_box))}
+        const ex=rows.get(findEx({...row,num:'',keep:row.keepDoc,cat:$('gCat').value}));row.lat=latBest(row.lat,v.old_licence_name,ex);
+        const c=yes(v.photo_from_licence)&&ex&&ex.photo?null:docPhoto(v,imgs,tr);if(c){prog(i,list.length,`${i+1} / ${list.length}: ${g.folder} rasmi yaxshilanmoqda...`);await gPhoto(row,c)}
       }catch(e){row.warn.push(e&&e.code==='rate_limited'?'So\'rovlar ko\'p, keyinroq qayta o\'qing':'Pasport o\'qilmadi, qo\'lda kiriting')}
       row.keep=row.keepDoc||dbNum(row);check3(row);
     }
     prog(1,1,`${list.length} ta murabbiy o'qildi (tartib: ${order}). Ma'lumotlarni tekshirib, keyin "Litsenziyalarni tayyorlash" tugmasini bosing.`+rarWarn);
-    renderG();$('gGo').disabled=!tplImg;if(!tplImg)$('gN').textContent+=' Avval blankani yuklang.';
+    gAutoCat();renderG();$('gGo').disabled=!tplImg;if(!tplImg)$('gN').textContent+=' Avval blankani yuklang.';
   }catch(e){$('gN').textContent=e&&e.message==='lib'?'Kerakli kutubxona yuklanmadi, internetni tekshiring.':'Arxivni ochib bo\'lmadi. Arxiv parol bilan himoyalanmaganini tekshiring.'}
   finally{gBusy=false;$('gRead').disabled=!gZipFile}
 }
@@ -828,14 +876,14 @@ function widePhoto(orig,tc,b){const off=tc._off||[0,0];let l=0,t=0,r=1,bt=1;
 function cropBox(c,b){if(!Array.isArray(b)||b.length!==4)return c;let[l,t,r,bt]=b.map(Number);if(![l,t,r,bt].every(isFinite))return c;if(Math.max(l,t,r,bt)>1.5){l/=c.width;r/=c.width;t/=c.height;bt/=c.height}
   l=Math.max(0,l-.01);t=Math.max(0,t-.01);r=Math.min(1,r+.01);bt=Math.min(1,bt+.01);if((r-l)*(bt-t)<.04||r<=l||bt<=t)return c;
   const x=Math.round(l*c.width),y=Math.round(t*c.height),w=Math.round((r-l)*c.width),h=Math.round((bt-t)*c.height);const o=document.createElement('canvas');o.width=w;o.height=h;o.getContext('2d').drawImage(c,x,y,w,h,0,0,w,h);return o}
-const dbImg=id=>new Promise(ok=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>ok(null);im.crossOrigin='anonymous';im.src=__blobUrl(id)});
 async function gPhoto(r,c){r.ph=await fixPhoto(c);r.photo=phPick(r.ph)}
-function check3(r){r.flags=[];const exId=findEx({...r,num:'',cat:$('gCat').value}),ex=exId&&rows.get(exId);if(!r.photo)r.flags.push(ex&&ex.photo?'Papkada rasm yo\'q, bazadagi rasmi qo\'yiladi':'Rasm topilmadi');else if(r.ph&&r.ph.level==='poor')r.flags.push(POOR);else if(r.ph&&(r.ph.level==='noface'||r.ph.level==='fail'))r.flags.push(r.ph.notes[0]);
+function check3(r){r.flags=[];const exId=findEx({...r,num:'',cat:$('gCat').value}),ex=exId&&rows.get(exId);r.dbPh=ex&&ex.photo||'';if(!r.photo)r.flags.push(ex&&ex.photo?'Papkada rasm yo\'q, bazadagi rasmi qo\'yiladi':'Rasm topilmadi');else if(r.ph&&r.ph.level==='poor')r.flags.push(POOR);else if(r.ph&&(r.ph.level==='noface'||r.ph.level==='fail'))r.flags.push(r.ph.notes[0]);
   if(r.ph)for(const t of r.ph.notes)if(/bir nechta odam/.test(t))r.flags.push(t);
   if(r.pin&&r.bd&&r.pin.length===14&&r.pin.slice(1,7)!==r.bd.slice(8,10)+r.bd.slice(5,7)+r.bd.slice(2,4))r.flags.push('JSHSHIR va tug\'ilgan sana mos emas');
   if(r.pin&&r.pin.length!==14)r.flags.push('JSHSHIR 14 raqam emas');if(!r.lat||!r.bd)r.flags.push('Ism yoki sana yo\'q');
   if(ex)r.flags.push('Bazada bor: '+ex.name+' ('+ex.cat+', '+(ex.num||'')+'), '+(isRen()?'litsenziyasi yangilanadi':'yangi litsenziya unga qo\'shiladi'));
-  if(isRen()){const n=normNum(r.keep);if(!n)r.flags.push('Eski litsenziya raqami topilmadi, "Raqam" ustuniga qo\'lda kiriting');else{const db=dbNum(r);if(!ex&&r.lat)r.flags.push('Bazada topilmadi: yangi kartochka ochiladi');if(r.keepDoc&&db&&numKey(db)!==numKey(r.keepDoc))r.flags.push('Eski litsenziyada '+r.keepDoc+', bazada '+db+' turibdi, to\'g\'risini tanlang');const o=[...rows.values()].find(x=>x!==ex&&numKey(x.num)===numKey(n));if(o)r.flags.push('Bu raqam bazada boshqa murabbiyda: '+o.name)}}}
+  if(!ex&&r.lat){const a=alike(r);if(a.length)r.flags.push('Bazada shunga o\'xshash murabbiy bor: '+a.map(x=>alikeTxt(x[1])).join('; ')+'. Shu odam bo\'lsa, tug\'ilgan sana yoki raqamni bazadagidek kiriting')}
+  if(isRen()){const n=normNum(r.keep);if(!n)r.flags.push(ex&&ex.num?'Bazada bu murabbiyning raqami '+ex.num+', tanlangan toifa '+$('gCat').value+': toifani tekshiring yoki raqamni qo\'lda kiriting':'Eski litsenziya raqami topilmadi, "Raqam" ustuniga qo\'lda kiriting');else{if(catOf(n)&&catOf(n)!==$('gCat').value)r.flags.push('Raqam '+catOf(n)+' toifaniki, tanlangan toifa '+$('gCat').value);const db=dbNum(r);if(!ex&&r.lat)r.flags.push('Bazada topilmadi: yangi kartochka ochiladi');if(r.keepDoc&&db&&numKey(db)!==numKey(r.keepDoc))r.flags.push('Eski litsenziyada '+r.keepDoc+', bazada '+db+' turibdi, to\'g\'risini tanlang');const o=[...rows.values()].find(x=>x!==ex&&numKey(x.num)===numKey(n));if(o)r.flags.push('Bu raqam bazada boshqa murabbiyda: '+o.name)}}}
 // tidy up separators only: the digits stay exactly as printed on the old licence
 function normNum(s){s=String(s||'').trim().toUpperCase().replace(/\s+/g,'').replace(/[\\_|]/g,'/').replace(/[–—]/g,'-');const m=/^(PRO|P|[ABCD])[-.\/]?(\d{2})[-.\/](\d{1,5})$/.exec(s);return m?m[1]+'-'+m[2]+'/'+m[3]:s}
 const numKey=s=>{const m=/^(PRO|P|[ABCD])-(\d{2})\/(\d+)$/.exec(normNum(s));return m?m[1][0]+m[2]+'/'+(+m[3]):normNum(s)};
@@ -852,13 +900,13 @@ function renderG(){
   renum();
 }
 function setThumb(i){const r=G[i],td=document.querySelector(`#gTb tr[data-i="${i}"] .gph`);td.innerHTML='';const lab=document.createElement('label');lab.title='Rasmni almashtirish';lab.style.cursor='pointer';
-  if(r.photo){const im=new Image();im.src=r.photo.toDataURL('image/jpeg',.7);im.alt='';lab.appendChild(im)}else{const d=document.createElement('div');d.className='noph';lab.appendChild(d)}
+  if(r.photo){const im=new Image();im.src=r.photo.toDataURL('image/jpeg',.7);im.alt='';lab.appendChild(im)}else if(r.dbPh){const im=new Image();im.src=__blobUrl(r.dbPh);im.alt='';im.title='Bazadagi rasm';lab.appendChild(im)}else{const d=document.createElement('div');d.className='noph';lab.appendChild(d)}
   const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.hidden=true;inp.addEventListener('change',async()=>{const f=inp.files[0];if(!f)return;const job=(async()=>{s.textContent='yaxshilanmoqda...';let c;try{c=await imgCanvas(f)}catch(e){toast('Bu rasmni ochib bo\'lmadi. JPG yoki PNG rasm tanlang.');s.textContent='almashtirish';return}await gPhoto(r,c)})();r.job=job;await job;if(r.job!==job||G[i]!==r)return;r.job=null;check3(r);setThumb(i);gWarn(i)});
   lab.appendChild(inp);const s=document.createElement('div');s.className='cl';s.textContent='almashtirish';lab.appendChild(s);td.appendChild(lab);
   if(r.ph&&r.ph.res&&r.ph.level!=='noface'){const b=document.createElement('button');b.type='button';b.className='lk';b.textContent=r.ph.use==='res'?'solishtirish':'asl rasm (solishtirish)';b.addEventListener('click',()=>phCompare(r.ph,()=>{r.photo=phPick(r.ph);setThumb(i)}));td.appendChild(b)}}
 $('gTb').addEventListener('input',e=>{const tr=e.target.closest('tr[data-i]');if(!tr)return;const r=G[+tr.dataset.i];
   if(e.target.classList.contains('gon')){r.on=e.target.checked;tr.classList.toggle('off',!r.on);renum();return}
-  const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep')r.keepHand=!!r.keep;else if(!r.keepDoc&&!r.keepHand){r.keep=dbNum(r);const q=tr.querySelector('[data-k=keep]');if(q)q.value=r.keep}renum();check3(r);gWarn(+tr.dataset.i)}});
+  const k=e.target.dataset.k;if(k){r[k]=k==='lat'?e.target.value.toUpperCase():k==='pin'?e.target.value.replace(/\D/g,''):e.target.value;if(k==='keep')r.keepHand=!!r.keep;else if(!r.keepDoc&&!r.keepHand){r.keep=dbNum(r);const q=tr.querySelector('[data-k=keep]');if(q)q.value=r.keep}const p0=r.dbPh;renum();check3(r);gWarn(+tr.dataset.i);if(!r.photo&&r.dbPh!==p0)setThumb(+tr.dataset.i)}});
 $('gGo').addEventListener('click',async()=>{
   // problems are shown next to the button (toast) and the row is scrolled into view, so the user always sees why nothing happens
   const gMsg=(t,r)=>{$('gN').textContent=t;toast(t);if(r){const i=G.indexOf(r),tr=document.querySelector(`#gTb tr[data-i="${i}"]`);if(tr){tr.scrollIntoView({behavior:'smooth',block:'center'});tr.style.outline='3px solid #e0a100';setTimeout(()=>tr.style.outline='',4000)}}};
@@ -933,7 +981,7 @@ let dEdit=null;
 async function openD(id){const r=rows.get(id);if(!r)return;dEdit={id,num:r.num||''};let pl=r.coursePlace||'',wh=r.courseWhen||'';
   if(!pl&&r.course){const i=r.course.lastIndexOf(', on ');if(i>0){pl=r.course.slice(0,i);wh=r.course.slice(i+2)}else pl=r.course}
   $('dS').value=r.courseS||r.from||'';$('dE').value=r.courseE||r.from||'';setDPlace(pl||'Samarkand, Uzbekistan');$('dWhen').value=wh||whenTxt($('dS').value,$('dE').value);
-  $('dTo').value=r.to||'';$('dNum').value=r.num||'';$('dReg').value=r.region||'';$('dNote').value=r.note||'';$('dNames').value=r.lat||latOf(r.name);$('dN').textContent='Bitta murabbiy litsenziyasi qayta chiqariladi. Raqam o\'zgarmaydi, bazadagi yozuv yangilanadi.';
+  $('dTo').value=r.to||'';$('dNum').value=r.num||'';$('dReg').value=r.region||'';$('dNote').value=r.note||'';$('dNames').value=r.lat||latRaw(r.name);$('dN').textContent='Bitta murabbiy litsenziyasi qayta chiqariladi. Raqam o\'zgarmaydi, bazadagi yozuv yangilanadi.';
   $('ovD').classList.add('open');await dFont();loadTplD();dRender()}
 let dBusy=false;
 $('dGo').addEventListener('click',async()=>{if(dBusy)return;const names=dNames();
@@ -952,7 +1000,7 @@ $('dGo').addEventListener('click',async()=>{if(dBusy)return;const names=dNames()
       out.file(base+'.pdf',one.output('blob'));out.file('JPG/'+base+'.jpg',jpg.split(',')[1],{base64:true});out.file('PNG/'+base+'.png',cv.toDataURL('image/png').split(',')[1],{base64:true});if(i)all.addPage('a4','portrait');all.addImage(jpg,'JPEG',0,0,210,297);
       // a record is updated only for the same person; a reused number never overwrites somebody else
       const re=dEdit&&names.length===1&&num===dEdit.num?dEdit.id:null,bn=byNum.get(num),id=re||(bn&&sameName(rows.get(bn),{lat})?bn:null);const old=id&&rows.get(id)||{};
-      await put(id||newId(),{...old,name:old.name&&(old.lat||latOf(old.name))===lat?old.name:lat.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase()),lat,cat:'D',num,from,to,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',hist:Array.isArray(old.hist)?old.hist:[],course:$('dPlace').value.trim()+', '+$('dWhen').value.trim(),coursePlace:$('dPlace').value.trim(),courseWhen:$('dWhen').value.trim(),courseS:$('dS').value,courseE:$('dE').value,updated:Date.now()});
+      await put(id||newId(),{...old,name:old.name&&(old.lat||latRaw(old.name))===lat?old.name:lat.toLowerCase().replace(/(^|[\s-])\S/g,m=>m.toUpperCase()),lat,cat:'D',num,from,to,region:region||old.region||'',club:old.club||'',phone:old.phone||'',note:note||old.note||'',hist:Array.isArray(old.hist)?old.hist:[],course:$('dPlace').value.trim()+', '+$('dWhen').value.trim(),coursePlace:$('dPlace').value.trim(),courseWhen:$('dWhen').value.trim(),courseS:$('dS').value,courseE:$('dE').value,updated:Date.now()});
     }
     out.file('_HAMMASI.pdf',all.output('blob'));$('dBar').style.width='100%';$('dN').textContent='Arxiv yig\'ilmoqda...';
     const zb=await out.generateAsync({type:'blob'});const nm=((note||'guruh')+' D litsenziyalar.zip').replace(/[\\/:*?"<>|]+/g,'-');const ok=await save2(nm,zb);
